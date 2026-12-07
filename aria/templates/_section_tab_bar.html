@@ -1,0 +1,12 @@
+{% from "_icons.html" import icon %}
+{% if connection_page_type is defined and connection_overview_url is defined and connection_page_type in ['create','detail'] %}
+  <nav class="aria-section-tabs" data-aria-section-tabs aria-label="{{ tr(request, 'config_conn.section_jump', 'Bereiche') }}"><a href="{{ connection_overview_url }}" data-ui-back-link="true" class="memory-subnav-item">{{ icon('arrow_left','memory-subnav-icon') }}<span>{{ tr(request,'config_conn.back_to_existing_profiles','Zurück zu Verbindungen') }}</span></a></nav>
+{% else %}
+  {% if config_nav is defined %}{% set advanced_values=['intelligence','access','operations'] %}{% set nav_section_id='admin' if config_nav in advanced_values else 'settings' %}{% set current_nav_id=('admin.' ~ config_nav) if config_nav in advanced_values else '' %}{% set legacy_nav_value=config_nav %}
+  {% elif connections_nav is defined %}{% set nav_section_id='connections' %}{% set legacy_nav_value=connections_nav %}
+  {% elif memory_nav is defined %}{% set nav_section_id='memory' %}{% set legacy_nav_value=memory_nav %}
+  {% elif recipes_nav is defined %}{% set nav_section_id='recipes' %}{% set legacy_nav_value=recipes_nav %}
+  {% elif nav_section_id is not defined %}{% set nav_section_id='settings' %}{% set current_nav_id='settings.overview' %}{% endif %}
+  {% set nav_context=context_nav_context(request,current_nav_id|default(''),nav_section_id|default(''),legacy_nav_value|default('')) %}
+  <nav class="memory-subnav" data-aria-section-tabs data-ui-section-header="{{ nav_context['section'] }}" aria-label="{{ tr(request,nav_context['aria_key'],nav_context['aria_fallback']) }}">{% for item in nav_context['items'] %}<a class="memory-subnav-item{% if item.active %} active{% endif %}" href="{{ item.href }}"{% if item.href in ['/memories','/memories/import','/memories/create'] %} data-busy-immediate="true"{% endif %}>{{ icon(item.icon,'memory-subnav-icon') }}<span>{{ tr(request,item.title_key,item.title_fallback) }}</span></a>{% endfor %}</nav>
+{% endif %}

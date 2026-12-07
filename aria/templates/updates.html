@@ -1,8 +1,8 @@
 {% extends "page_types/tool_page.html" %}
 {% block page_body %}
 <main class="config-layout config-domain-layout config-domain-surface-layout updates-clean-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% set selected_help_doc_id = 'updates' %}
+  {% include "_page_header.html" %}
 
   {% if update_control.visible %}
   <section class="update-primary-card docs-clean-surface" id="updates-primary">
@@ -56,7 +56,7 @@
     {% if update_control.last_result %}
     <div class="alert {{ 'warn' if update_control.status == 'error' else 'info' }} update-alert">
       <strong>{{ tr(request, 'updates.helper_last_result', 'Letztes Ergebnis') }}</strong>
-      <div>{{ update_control.last_result }}</div>
+      <div>{% if update_control.last_result == 'Update completed successfully.' %}{{ tr(request, 'updates.completed', 'Update erfolgreich abgeschlossen.') }}{% elif update_control.last_result == 'Update completed successfully after automatic repair.' %}{{ tr(request, 'updates.completed_after_repair', 'Update nach automatischer Reparatur erfolgreich abgeschlossen.') }}{% else %}{{ update_control.last_result }}{% endif %}</div>
     </div>
     {% endif %}
 
@@ -107,6 +107,18 @@
       <strong>{{ update_status.checked_at_display or tr(request, 'updates.not_checked_yet', 'Noch nicht geprüft') }}</strong>
     </li>
   </div>
+
+  {% if request.state.auth_role == 'admin' %}
+  <form method="post" action="{{ release_update_urls.check }}" class="connection-test-form">
+    <button type="submit" class="button-secondary">{{ tr(request, 'updates.check_now', 'Jetzt prüfen') }}</button>
+  </form>
+  {% endif %}
+
+  {% if update_notice in ['manual_throttled', 'rate_limited', 'check_in_progress'] %}
+  <div class="alert info update-alert">{{ tr(request, 'updates.check_wait', 'Bitte warten: Der Update-Check wurde kürzlich ausgeführt oder ist vorübergehend gedrosselt.') }}</div>
+  {% elif update_notice == 'check_completed' %}
+  <div class="alert ok update-alert">{{ tr(request, 'updates.check_completed', 'Update-Status wurde geprüft.') }}</div>
+  {% endif %}
 
   {% if update_notice == "update_started" %}
   <div class="alert ok update-alert">

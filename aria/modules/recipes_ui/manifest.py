@@ -7,6 +7,7 @@ from typing import Any
 
 MODULE_MANIFEST: dict[str, Any] = {
     "id": "recipes_ui",
+    "settings_navigation": [{"group": "recipes", "order": 36, "title_key": "base.nav_skills", "title_default": "Recipes", "icon": "skills", "landing_nav_id": "recipes.overview", "items": ["recipes.overview", "recipes.mine", "recipes.start", "admin.recipes.system"]}],
     "name": "Recipes UI",
     "status": "import_boundary_active",
     "lifecycle": "bootstrap_static",
@@ -38,8 +39,6 @@ MODULE_MANIFEST: dict[str, Any] = {
         "recipes_system.html",
         "recipes_wizard.html",
         "_recipes_custom_section.html",
-        "_recipes_nav.html",
-        "_recipes_page_header.html",
         "_recipes_samples_section.html",
         "_recipes_save_hint.html",
         "_recipes_start_section.html",

@@ -1,0 +1,296 @@
+/* Sci-Fi theme (alpha1152) - loaded only while body[data-theme="scifi"] is active (base.html). The colour tokens live in style.css; this file is the look:
+   glass panels with a faint edge light, corner marks, an orbiting light on the active window, a status bar and glow that follow the app state.
+   State comes from the signals the Fischerman Terminal already uses: html[data-plate-level] = idle | run | wait, body.app-busy while a request runs, --ft-quota (0..1).
+   Rules: glow sits on edges, lamps and rings only, never on text (halation); no backdrop-filter (stacking contexts cover popovers); every animation stops under prefers-reduced-motion; nothing here clips a popover (no clip-path on panels).
+   Devices: desktop = full look, tablet = same without the side rails, phone = the same window and breathing edge, smaller status bar, no side rails. */
+@property --sf-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+body[data-theme="scifi"] {
+  --sf-glass: linear-gradient(180deg, color-mix(in srgb, var(--panel) 62%, transparent), color-mix(in srgb, var(--bg) 70%, transparent));
+  --sf-sheen: linear-gradient(115deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 34%);
+  --sf-edge: color-mix(in srgb, var(--sf-line) 42%, transparent);
+  --sf-edge-solid: color-mix(in srgb, var(--sf-line) 82%, var(--bg));
+  --sf-bar-h: 28px;
+  --sf-bar-total: var(--sf-bar-h);
+  --sf-rail-w: 14px;
+}
+body[data-theme="scifi"].aria-shell-page {
+  /* static ground: a very soft light in the middle and a fine dot grid (the grid also hides any gradient banding); nothing here ever moves */
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--sf-line) 11%, transparent) 1px, transparent 1.4px) 0 0 / 24px 24px,
+    radial-gradient(ellipse 60% 55% at 50% 58%, color-mix(in srgb, var(--sf-line) 9%, transparent), transparent 72%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---------- panels: glass + corner marks ---------- */
+body[data-theme="scifi"] :is(.ui-page-frame, .ui-card, .app-card, .config-card, .assistant-card, .floating-card, .aria-page-header, .ui-settings-section, .config-group-card, .config-layout, .config-domain-section, .stat-card, .notes-card, .notes-sidebar, .notes-workspace, .ui-action-card, .ui-info-panel, .vibelab-pane, .vibelab-agent-run-current) {
+  border-radius: 3px;
+  border-color: var(--sf-edge);
+}
+body[data-theme="scifi"] :is(.ui-card, .app-card, .config-card, .assistant-card, .floating-card, .aria-page-header, .ui-settings-section, .config-group-card, .stat-card, .notes-card, .ui-action-card, .ui-info-panel, .vibelab-pane) {
+  background-color: transparent;
+  background-image: var(--sf-sheen), var(--sf-glass);
+  box-shadow: inset 0 0 38px color-mix(in srgb, var(--sf-line) 11%, transparent), inset 0 1px 0 color-mix(in srgb, var(--sf-line) 28%, transparent), 0 0 7px color-mix(in srgb, var(--sf-line) 14%, transparent);
+}
+/* no backdrop-filter anywhere: it makes every panel a stacking context that paints over the popovers of the toolbar above it (owner found the half-hidden Layout buttons); the ground is nearly flat, a blur would show nothing anyway */
+/* Vibe:Lab windows: cut (chamfered) corners. The shape is drawn by two pseudo elements BEHIND the window (outline + glass) so the window itself is never clipped and keeps its
+   popovers; the window itself is only transparent. z-index -1 puts them behind the content without making the window a stacking context. */
+body[data-theme="scifi"] .vibelab-pane {
+  --sf-cut: 10px;
+  --sf-shape-out: polygon(var(--sf-cut) 0, 100% 0, 100% calc(100% - var(--sf-cut)), calc(100% - var(--sf-cut)) 100%, 0 100%, 0 var(--sf-cut));
+  --sf-shape-in: polygon(calc(var(--sf-cut) - .4px) 0, 100% 0, 100% calc(100% - var(--sf-cut) + .4px), calc(100% - var(--sf-cut) + .4px) 100%, 0 100%, 0 calc(var(--sf-cut) - .4px));
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  /* light along the outline, as if the window glowed (negative spread keeps it on the straight edges, the cut corners stay dark) */
+  box-shadow: 0 0 16px -2px color-mix(in srgb, var(--sf-line) 85%, transparent), 0 0 44px -8px color-mix(in srgb, var(--sf-line) 52%, transparent);
+  backdrop-filter: none;
+}
+/* the glow needs room outside the window: the shell and its main area must not clip it (several windows already do this) */
+body[data-theme="scifi"].aria-shell-page:has(.vibelab-pane) .app-shell,
+body[data-theme="scifi"].aria-shell-page:has(.vibelab-pane) .app-shell > .app-main { overflow: visible; }
+body[data-theme="scifi"] .vibelab-pane.is-active { box-shadow: 0 0 20px -1px color-mix(in srgb, var(--sf-line) 95%, transparent), 0 0 56px -6px color-mix(in srgb, var(--sf-line) 62%, transparent); }
+html[data-plate-level="run"] body[data-theme="scifi"] .vibelab-pane.is-active,
+body[data-theme="scifi"].app-busy .vibelab-pane.is-active { box-shadow: 0 0 20px -1px color-mix(in srgb, var(--sf-warm) 90%, transparent), 0 0 56px -6px color-mix(in srgb, var(--sf-warm) 60%, transparent); }
+html[data-plate-level="wait"] body[data-theme="scifi"] .vibelab-pane.is-active { box-shadow: 0 0 18px -2px color-mix(in srgb, var(--sf-warm) 80%, transparent), 0 0 44px -8px color-mix(in srgb, var(--sf-warm) 48%, transparent); }
+body[data-theme="scifi"] .vibelab-pane::before,
+body[data-theme="scifi"] .vibelab-pane::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+body[data-theme="scifi"] .vibelab-pane::before {
+  inset: 0;
+  background: var(--sf-edge-solid);
+  clip-path: var(--sf-shape-out);
+}
+body[data-theme="scifi"] .vibelab-pane::after {
+  inset: 1.5px;
+  background: var(--sf-sheen), var(--sf-glass), var(--bg);
+  box-shadow: inset 0 0 52px color-mix(in srgb, var(--sf-line) 24%, transparent), inset 0 0 14px color-mix(in srgb, var(--sf-line) 18%, transparent);
+  clip-path: var(--sf-shape-in);
+}
+body[data-theme="scifi"] .vibelab-pane > header { background: none; }   /* the glass behind it is the window; a square header strip would hide the cut corners */
+/* the active window: orbiting light on the outline + two amber marks on the straight edges */
+body[data-theme="scifi"] .vibelab-pane.is-active::before {
+  background:
+    linear-gradient(var(--sf-warm), var(--sf-warm)) 22px 0 / 56px 3px no-repeat,
+    linear-gradient(var(--sf-warm), var(--sf-warm)) calc(100% - 22px) 100% / 56px 3px no-repeat,
+    conic-gradient(from var(--sf-a), var(--sf-line) 0%, var(--sf-line-dim) 24%, hsl(calc(var(--sf-h) + 12) 100% 78%) 36%, var(--sf-line-dim) 56%, var(--sf-line) 80%, #fff 90%, var(--sf-line) 100%);
+  animation: sf-orbit 9s linear infinite;
+}
+@keyframes sf-orbit { to { --sf-a: 360deg; } }
+
+/* ---------- top bar ---------- */
+body[data-theme="scifi"] .topbar {
+  border-radius: 6px;
+  border-bottom: 1px solid var(--sf-edge);
+  box-shadow: 0 1px 12px color-mix(in srgb, var(--sf-line) 14%, transparent);
+  background-image: linear-gradient(90deg, transparent, var(--sf-warm), transparent);
+  background-repeat: no-repeat;
+  background-size: 0 2px;
+  background-position: -30% 100%;
+}
+body[data-theme="scifi"] :is(h1, h2, h3, .ui-page-title, .page-title, .assistant-heading) { letter-spacing: .05em; }
+body[data-theme="scifi"] :is(.ui-tab, [data-aria-section-tabs] a, .aria-section-tabs a, .vibelab-tabs a) { letter-spacing: .06em; text-transform: uppercase; }
+body[data-theme="scifi"] :is(.ui-primary-action, .ui-secondary-action, button, .shell-quota-chip, .meta-badge, .pill) { border-radius: 3px; }
+body[data-theme="scifi"] .ui-primary-action { box-shadow: 0 0 10px color-mix(in srgb, var(--sf-line) 30%, transparent); }
+
+/* ---------- status bar (the plate the Fischerman Terminal hides): bottom of the screen, ring + status + quota + clock ---------- */
+body[data-theme="scifi"] > .steampunk-frame {
+  display: block;
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  height: var(--sf-bar-total);
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--sf-edge);
+  box-shadow: 0 -1px 12px color-mix(in srgb, var(--sf-line) 12%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  z-index: 40;
+}
+body[data-theme="scifi"] > .steampunk-frame > :not(.steampunk-frame__bar) { display: none !important; }
+body[data-theme="scifi"] > .steampunk-frame .steampunk-frame__bar {
+  position: static;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 10.5px/1 var(--aria-heading-font, inherit);
+  letter-spacing: .12em;
+  color: var(--muted);
+}
+body[data-theme="scifi"] .steampunk-frame__label { display: none; }
+body[data-theme="scifi"] .steampunk-frame__leds { display: none; }
+body[data-theme="scifi"] .steampunk-frame__release { color: var(--muted); border: 0; background: none; letter-spacing: .1em; font: inherit; text-shadow: none; position: static; transform: none; }
+body[data-theme="scifi"] .steampunk-frame__clock { color: var(--text); text-shadow: none; }
+body[data-theme="scifi"] .steampunk-frame__quota .shell-quota-chip { color: var(--muted); background: none; border: 0; padding: 0; text-shadow: none; letter-spacing: .1em; }
+body[data-theme="scifi"] .steampunk-frame__quota .shell-quota-chip:is(.is-warn, .is-danger) { color: var(--sf-warm); }
+body[data-theme="scifi"] .steampunk-frame__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  text-shadow: none;
+}
+/* the activity ring: calm while idle, fast and orange while ARIA works, still and pulsing orange when something waits for you */
+body[data-theme="scifi"] .steampunk-frame__status::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--sf-line) 22%, transparent);
+  border-top-color: var(--sf-line);
+  color: var(--sf-line);
+  filter: drop-shadow(0 0 4px currentColor);
+  animation: sf-spin 7s linear infinite;
+}
+html[data-plate-level="run"] body[data-theme="scifi"] .steampunk-frame__status { color: var(--sf-warm); }
+html[data-plate-level="run"] body[data-theme="scifi"] .steampunk-frame__status::before { color: var(--sf-warm); border-top-color: var(--sf-warm); border-right-color: var(--sf-warm); animation-duration: 1.1s; }
+html[data-plate-level="wait"] body[data-theme="scifi"] .steampunk-frame__status { color: var(--sf-warm); }
+html[data-plate-level="wait"] body[data-theme="scifi"] .steampunk-frame__status::before { color: var(--sf-warm); border-color: var(--sf-warm); animation: sf-pulse .9s ease-in-out infinite; }
+@keyframes sf-spin { to { transform: rotate(360deg); } }
+@keyframes sf-pulse { 50% { opacity: .3; } }
+
+/* ARIA works: a light runs along the top bar and the active window's edge light orbits fast and turns orange */
+html[data-plate-level="run"] body[data-theme="scifi"] .topbar,
+body[data-theme="scifi"].app-busy .topbar {
+  background-size: 30% 2px;
+  animation: sf-sweep 1.7s linear infinite;
+}
+@keyframes sf-sweep { from { background-position: -30% 100%; } to { background-position: 130% 100%; } }
+html[data-plate-level="run"] body[data-theme="scifi"] .vibelab-pane.is-active::before,
+body[data-theme="scifi"].app-busy .vibelab-pane.is-active::before {
+  background:
+    linear-gradient(var(--sf-warm), var(--sf-warm)) 22px 0 / 56px 3px no-repeat,
+    linear-gradient(var(--sf-warm), var(--sf-warm)) calc(100% - 22px) 100% / 56px 3px no-repeat,
+    conic-gradient(from var(--sf-a), var(--sf-line-dim) 0%, var(--sf-line) 20%, var(--sf-warm) 34%, #fff 38%, var(--sf-warm) 42%, var(--sf-line) 56%, var(--sf-line-dim) 100%);
+  animation-duration: 2.4s;
+}
+html[data-plate-level="run"] body[data-theme="scifi"] .vibelab-pane.is-active::after,
+body[data-theme="scifi"].app-busy .vibelab-pane.is-active::after { box-shadow: inset 0 0 46px color-mix(in srgb, var(--sf-warm) 12%, transparent); }
+html[data-plate-level="wait"] body[data-theme="scifi"] .vibelab-pane.is-active::before {
+  background:
+    linear-gradient(var(--sf-warm), var(--sf-warm)) 22px 0 / 56px 3px no-repeat,
+    linear-gradient(var(--sf-warm), var(--sf-warm)) calc(100% - 22px) 100% / 56px 3px no-repeat,
+    conic-gradient(from var(--sf-a), var(--sf-warm), var(--sf-line-dim) 50%, var(--sf-warm));
+  animation-play-state: paused;
+}
+
+/* ---------- side rails (desktop only): ticks on the left (they run while ARIA works), the quota gauge on the right (--ft-quota is the real reading) ---------- */
+html[data-aria-device="desktop"] body[data-theme="scifi"] > .steampunk-frame::before {
+  content: "";
+  position: fixed;
+  left: 3px;
+  top: 64px;
+  bottom: calc(var(--sf-bar-h) + 14px);
+  width: 8px;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, var(--sf-rail-c, color-mix(in srgb, var(--sf-line) 38%, transparent)) 0 1px, transparent 1px 10px);
+  border-left: 1px solid var(--sf-edge);
+}
+html[data-aria-device="desktop"] body[data-theme="scifi"] > .steampunk-frame::after {
+  content: "";
+  position: fixed;
+  right: 3px;
+  top: 64px;
+  bottom: calc(var(--sf-bar-h) + 14px);
+  width: 7px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, var(--bg) 0 2px, transparent 2px 12px),
+    linear-gradient(0deg, var(--sf-line) 0, var(--sf-line) calc(var(--ft-quota, 0) * 100%), color-mix(in srgb, var(--sf-line) 14%, transparent) 0);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--sf-line) 30%, transparent);
+}
+
+/* ---------- ARIA works: the status ring spins, a light runs under the top bar, the left ticks run, and the active window breathes at its edge. Calm when idle.
+   Nothing moves in the background (the former full-screen pulse and scan band looked like an old monitor and showed colour banding). ---------- */
+html[data-plate-level="run"] body[data-theme="scifi"] > .steampunk-frame::before,
+body[data-theme="scifi"].app-busy > .steampunk-frame::before { --sf-rail-c: var(--sf-warm); animation: sf-ticks 1.1s linear infinite; }
+html[data-plate-level="wait"] body[data-theme="scifi"] > .steampunk-frame::before { --sf-rail-c: var(--sf-warm); animation: sf-pulse .9s ease-in-out infinite; }
+@keyframes sf-ticks { to { background-position: 0 -10px; } }
+
+/* ---------- every other page (chat, statistics, settings ...): the same window as in Vibe:Lab, drawn around the page frame. Two small cut corners (top left, bottom right), edge light,
+   nothing clipped: the glass sits BEHIND the page, the thin edge line is drawn on top of it (pointer-events none), the page itself is never clipped. Phones get the same window. ---------- */
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main {
+  --sf-cut: 10px;
+  --sf-t: 1.5px;
+  position: relative;
+  padding-top: 0;
+  margin-top: var(--shell-head-content-gap);
+  overflow: visible;
+  box-shadow: 0 0 16px -2px color-mix(in srgb, var(--sf-line) 70%, transparent), 0 0 44px -8px color-mix(in srgb, var(--sf-line) 40%, transparent);
+}
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main::before,
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main::before {
+  z-index: -1;
+  background: var(--sf-sheen), var(--sf-glass), var(--bg);
+  box-shadow: inset 0 0 52px color-mix(in srgb, var(--sf-line) 18%, transparent);
+  clip-path: polygon(var(--sf-cut) 0, 100% 0, 100% calc(100% - var(--sf-cut)), calc(100% - var(--sf-cut)) 100%, 0 100%, 0 var(--sf-cut));
+}
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main::after {
+  z-index: 6;
+  /* the two small orange accent strokes of the Vibe:Lab window (top left behind the cut corner, bottom right mirrored): the ring is 3px thick there (notch in the inner contour) and painted orange */
+  background:
+    linear-gradient(var(--sf-warm), var(--sf-warm)) 22px 0 / 56px 3px no-repeat,
+    linear-gradient(var(--sf-warm), var(--sf-warm)) calc(100% - 22px) 100% / 56px 3px no-repeat,
+    var(--sf-ring-c, var(--sf-edge-solid));
+  clip-path: polygon(evenodd,
+    var(--sf-cut) 0, 100% 0, 100% calc(100% - var(--sf-cut)), calc(100% - var(--sf-cut)) 100%, 0 100%, 0 var(--sf-cut), var(--sf-cut) 0,
+    calc(var(--sf-cut) + .42 * var(--sf-t)) var(--sf-t), 22px var(--sf-t), 22px 3px, 78px 3px, 78px var(--sf-t), calc(100% - var(--sf-t)) var(--sf-t), calc(100% - var(--sf-t)) calc(100% - var(--sf-cut) - .42 * var(--sf-t)),
+    calc(100% - var(--sf-cut) - .42 * var(--sf-t)) calc(100% - var(--sf-t)), calc(100% - 22px) calc(100% - var(--sf-t)), calc(100% - 22px) calc(100% - 3px), calc(100% - 78px) calc(100% - 3px), calc(100% - 78px) calc(100% - var(--sf-t)), var(--sf-t) calc(100% - var(--sf-t)), var(--sf-t) calc(var(--sf-cut) + .42 * var(--sf-t)), calc(var(--sf-cut) + .42 * var(--sf-t)) var(--sf-t));
+}
+body[data-theme="scifi"].aria-shell-page:not(:has(.vibelab-pane)) .app-shell > .app-main > .ui-page-frame { border-color: transparent; border-radius: 0; }
+html[data-plate-level="run"] body[data-theme="scifi"].aria-shell-page .app-shell > .app-main,
+body[data-theme="scifi"].aria-shell-page.app-busy .app-shell > .app-main,
+html[data-plate-level="wait"] body[data-theme="scifi"].aria-shell-page .app-shell > .app-main { --sf-ring-c: var(--sf-warm); }
+/* alpha1170: the main chat window breathes only when THIS page works; an agent run elsewhere (plate level "run") keeps the ring colour, status bar and logo, but no pulse */
+body[data-theme="scifi"].aria-shell-page:is(.app-busy, .own-work):not(:has(.vibelab-pane)) .app-shell > .app-main { animation: sf-breathe 3.6s ease-in-out infinite; }
+/* the active Vibe:Lab window breathes the same way while ARIA works */
+html[data-plate-level="run"] body[data-theme="scifi"] .vibelab-pane.is-active,
+body[data-theme="scifi"].app-busy .vibelab-pane.is-active { animation: sf-breathe 3.6s ease-in-out infinite; }
+@keyframes sf-breathe { 0%, 100% { box-shadow: 0 0 10px -6px color-mix(in srgb, var(--sf-warm) 80%, transparent), 0 0 30px -10px color-mix(in srgb, var(--sf-warm) 40%, transparent); } 50% { box-shadow: 0 0 22px -3px color-mix(in srgb, var(--sf-warm) 95%, transparent), 0 0 56px -6px color-mix(in srgb, var(--sf-warm) 55%, transparent); } }
+
+/* ---------- room for the status bar: the fixed app shell ends above it (the shell's own phone/standalone rules are stronger, hence !important) ---------- */
+body[data-theme="scifi"].aria-shell-page .app-shell { height: calc(min(100lvh, var(--app-vh)) - var(--sf-bar-total)) !important; max-height: calc(var(--app-vh) - var(--sf-bar-total)) !important; }
+html.aria-keyboard-open body[data-theme="scifi"] > .steampunk-frame { display: none; }
+html.aria-keyboard-open body[data-theme="scifi"].aria-shell-page .app-shell { height: min(100lvh, var(--app-vh)) !important; max-height: var(--app-vh) !important; }
+
+/* ---------- phone: lean (no blur, no orbit; smaller bar) ---------- */
+html[data-aria-device="phone"] body[data-theme="scifi"] { --sf-bar-h: 24px; --sf-bar-total: calc(var(--sf-bar-h) + env(safe-area-inset-bottom, 0px)); }
+html[data-aria-device="phone"] body[data-theme="scifi"] .steampunk-frame__release,
+html[data-aria-device="phone"] body[data-theme="scifi"] .steampunk-frame__quota { display: none; }
+html[data-aria-device="phone"] body[data-theme="scifi"] .vibelab-pane.is-active::before { animation: none; }
+html[data-aria-device="phone"] body[data-theme="scifi"] > .steampunk-frame { padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
+
+/* ---------- terminal windows: the 38 px check pattern (karo) of the Steampunk stage surface, in the Warp Core colour, so a terminal is told apart from the agent chat when they sit side by side.
+   Drawn over the text (pointer-events none, so clicks and selection still reach the terminal); phones keep the plain terminal. ---------- */
+html:not([data-aria-device="phone"]) body[data-theme="scifi"] .vibelab-pane[data-pane-type="terminal"] .vibelab-terminal { position: relative; }
+html:not([data-aria-device="phone"]) body[data-theme="scifi"] .vibelab-pane[data-pane-type="terminal"] .vibelab-terminal::after {
+  content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--sf-line) 13%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--sf-line) 13%, transparent) 1px, transparent 1px);
+  background-size: 38px 38px, 38px 38px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="scifi"], body[data-theme="scifi"]::before, body[data-theme="scifi"]::after, body[data-theme="scifi"] *, body[data-theme="scifi"] *::before, body[data-theme="scifi"] *::after { animation: none !important; }
+}

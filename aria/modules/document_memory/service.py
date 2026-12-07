@@ -242,6 +242,8 @@ class DocumentMemoryService:
         document: PreparedDocument,
         base_collection: str | None = None,
         source: str = "rag_upload",
+        source_mode: str | None = None,
+        original_bytes: bytes = b"",
     ) -> SkillResult:
         from aria.modules.skill_contracts.contracts import SkillResult
 
@@ -250,6 +252,24 @@ class DocumentMemoryService:
 
         usage_total = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         base_name = (base_collection or self.skill.memory.collection).strip() or self.skill.memory.collection
+        lifecycle = self.skill.document_lifecycle_service()
+        existing_collection = await lifecycle.collection_has_documents(
+            owner=user_id, collection=base_name,
+        )
+        resolved_source_mode = str(source_mode or "").strip().lower() or lifecycle.resolve_source_mode(
+            owner=user_id,
+            collection=base_name,
+            existing=existing_collection,
+            default_mode=str(getattr(self.skill.memory, "document_source_default", "extracted_text") or "extracted_text"),
+        )
+        source_quota_bytes = int(getattr(self.skill.memory, "document_source_quota_bytes", 2 * 1024**3) or 2 * 1024**3)
+        lifecycle.preflight_source_write(
+            owner=user_id,
+            document=document,
+            mode=resolved_source_mode,
+            original_bytes=original_bytes,
+            quota_bytes=source_quota_bytes,
+        )
         target_collection = ""
         points: list[PointStruct] = []
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -328,6 +348,34 @@ class DocumentMemoryService:
                     )
                     raise
 
+        if points:
+            try:
+                await lifecycle.register_upload(
+                    owner=user_id,
+                    document=document,
+                    metadata={
+                        "collection": target_collection,
+                        "chunk_count": len(points),
+                        "embedding_fingerprint": self.skill._active_embedding_fingerprint(),
+                    },
+                    source_mode=resolved_source_mode,
+                    original_bytes=original_bytes,
+                    source_quota_bytes=source_quota_bytes,
+                )
+            except Exception:
+                await self.skill.qdrant.delete(
+                    collection_name=target_collection,
+                    points_selector=PointIdsList(points=[self.skill._coerce_point_id(str(point.id)) for point in points]),
+                    wait=True,
+                )
+                if guide_point is not None and guide_collection:
+                    await self.skill.qdrant.delete(
+                        collection_name=guide_collection,
+                        points_selector=PointIdsList(points=[self.skill._coerce_point_id(str(guide_point.id))]),
+                        wait=True,
+                    )
+                raise
+
         return SkillResult(
             skill_name=self.skill.name,
             content="Dokument erfolgreich importiert.",
@@ -342,6 +390,7 @@ class DocumentMemoryService:
                 "doc_meta_catalog": doc_meta_catalog,
                 "document_name": document.filename,
                 "document_id": document.document_id,
+                "source_mode": resolved_source_mode,
             },
         )
 

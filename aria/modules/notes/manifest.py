@@ -27,7 +27,6 @@ MODULE_MANIFEST: dict[str, Any] = {
     ],
     "templates": [
         "notes.html",
-        "_docs_nav.html",
     ],
     "python": [
         "aria/modules/notes/action_arbitration.py",

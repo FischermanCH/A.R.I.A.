@@ -102,6 +102,8 @@ Not the current target:
 - MCP tools use the same Tool selection, confirmation kernel and honest result boundary as ARIA's native Tools.
 - Long Agent work detaches before browser timeout and remains controllable and observable in chat and the Jobs panel.
 - Output guards prevent unsupported claims about resource contents or completed actions when no Tool supplied the evidence.
+- Vibe:Lab (administrators): named workspaces with their own window layout; each window is an LLM chat, a coding agent (Codex or Claude Code, run over SSH in an isolated working copy) or a direct terminal. A project (folder + host) is defined once and any number of coding agents can be attached, each with its own autonomy, model and effort.
+- Chat management: SQLite-backed history with lossless migration, chat switcher, search, archiving and round-level actions with undo; finished background-job answers appear in full inside the chat.
 
 ## Architecture at a glance
 
@@ -560,8 +562,7 @@ Never commit real secrets into code or YAML.
 
 ## Public release status
 
-- Current published release: `0.1.0-alpha1007`
-- Internal builds after Alpha1007 are not public until a separate release step.
+- Current published release: `0.1.0-alpha1184`
 - Existing public installations on `0.1.0-alpha604` should follow the backup and migration notes in `CHANGELOG.md` before replacing the image.
 
 ## One-line summary
@@ -646,6 +647,8 @@ Aktuell **nicht** gedacht für:
 - MCP-Tools verwenden dieselbe Tool-Auswahl, denselben Confirmation-Kernel und dieselbe ehrliche Ergebnisgrenze wie native ARIA-Tools.
 - Lange Agent-Arbeiten loesen sich vor dem Browser-Timeout und bleiben in Chat und Jobs-Panel steuerbar und beobachtbar.
 - Output-Guards verhindern unbelegte Aussagen ueber Ressourceninhalte oder ausgefuehrte Aktionen ohne Tool-Evidenz.
+- Vibe:Lab (Administratoren): benannte Workspaces mit eigenem Fensterlayout; jedes Fenster ist ein LLM-Chat, ein Coding-Agent (Codex oder Claude Code, per SSH in einer isolierten Arbeitskopie) oder ein direktes Terminal. Ein Projekt (Ordner + Host) wird einmal angelegt, beliebig viele Coding-Agents lassen sich anhängen, jeder mit eigener Autonomie, eigenem Modell und Aufwand.
+- Chat-Verwaltung: SQLite-Verlauf mit verlustfreier Migration, Chat-Umschalter, Suche, Archivierung und Aktionen pro Runde mit Rückgängig; fertige Hintergrund-Job-Antworten erscheinen vollständig im Chat.
 
 ## Architektur auf einen Blick
 
@@ -893,7 +896,7 @@ Echte Secrets bitte nie in Code oder YAML committen.
 
 ## Public-Release-Status
 
-Aktuell veröffentlicht ist `0.1.0-alpha1007`. Interne Builds nach Alpha1007 bleiben bis zu einem getrennt freigegebenen Veröffentlichungsschritt unveröffentlicht. Bestehende Public-Installationen auf `0.1.0-alpha604` sollten vor dem Image-Wechsel die Backup- und Migrationshinweise in `CHANGELOG.de.md` befolgen.
+Aktuell veröffentlicht ist `0.1.0-alpha1184`. Bestehende Public-Installationen auf `0.1.0-alpha604` sollten vor dem Image-Wechsel die Backup- und Migrationshinweise in `CHANGELOG.de.md` befolgen.
 
 ## Ein-Satz-Zusammenfassung
 

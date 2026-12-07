@@ -36,6 +36,22 @@ class NavGroup:
 
 
 NAV_NODES: dict[str, NavNode] = {
+    "vibelab.workspace": NavNode(
+        "vibelab.workspace", "/vibelab", "llm", "vibelab.nav", "Vibe:Lab",
+        desc_key="vibelab.nav_desc", desc_fallback="Projects with one to four focused LLM workspaces.",
+        route_owner="vibelab", route_path="/vibelab",
+    ),
+    "vibelab.projects": NavNode(
+        "vibelab.projects", "/vibelab/projects", "settings", "vibelab.projects.title", "Vibe:Lab projects",
+        parent="vibelab.workspace", route_owner="vibelab", route_path="/vibelab/projects",
+    ),
+    "connections.coding_agent": NavNode(
+        "connections.coding_agent", "/config/connections/coding-agent", "connections",
+        "vibelab.agents.title", "Coding-Agent connections", parent="vibelab.workspace",
+        visibility="advanced", desc_key="vibelab.agents.subtitle",
+        desc_fallback="Connect installed coding agents through an existing SSH profile.",
+        route_owner="vibelab", route_path="/config/connections/coding-agent",
+    ),
     "settings.overview": NavNode("settings.overview", "/config", "settings", "config.overview_title", "Settings", route_owner="config_ui", route_path="/config"),
     "settings.persona": NavNode(
         "settings.persona",
@@ -91,16 +107,15 @@ NAV_NODES: dict[str, NavNode] = {
     ),
     "settings.updates": NavNode(
         "settings.updates",
-        "/updates?return_to=/config",
+        "/updates",
         "updates",
         "base.nav_updates",
         "Updates",
-        parent="settings.overview",
+        parent="help.overview",
         desc_key="config.updates_desc",
         desc_fallback="Version, release notes, and controlled update paths in one place.",
         route_owner="release_update",
         route_path="/updates",
-        route_query=(("return_to", "/config"),),
     ),
     "connections.overview": NavNode(
         "connections.overview",
@@ -121,6 +136,8 @@ NAV_NODES: dict[str, NavNode] = {
         "connections_overview.nav_status",
         "Live-Status",
         parent="connections.overview",
+        desc_key="connections_overview.status_intro",
+        desc_fallback="Review the current availability of configured connections.",
         route_owner="connections_ui_readonly",
         route_path="/connections/status",
     ),
@@ -131,6 +148,8 @@ NAV_NODES: dict[str, NavNode] = {
         "connections_overview.section_types_title",
         "Connection types",
         parent="connections.overview",
+        desc_key="connections_overview.types_intro",
+        desc_fallback="Browse the supported connection types and their purpose.",
         route_owner="connections_ui_readonly",
         route_path="/connections/types",
     ),
@@ -141,6 +160,8 @@ NAV_NODES: dict[str, NavNode] = {
         "connections_overview.nav_templates",
         "Templates",
         parent="connections.overview",
+        desc_key="connections_overview.templates_intro",
+        desc_fallback="Start from prepared connection templates.",
         route_owner="connections_ui_readonly",
         route_path="/connections/templates",
     ),
@@ -207,6 +228,13 @@ NAV_NODES: dict[str, NavNode] = {
         desc_fallback="Configure the embedding model used for semantic retrieval.",
         route_owner="config_ui", route_path="/config/embeddings",
     ),
+    "admin.llm_costs": NavNode(
+        "admin.llm_costs", "/config/llm/costs", "stats", "config.hub_costs_title", "Costs & limit",
+        parent="admin.intelligence", visibility="advanced",
+        desc_key="config.hub_costs_desc",
+        desc_fallback="API spend of this month across all models and an optional monthly limit.",
+        route_owner="config_ui", route_path="/config/llm/costs",
+    ),
     "admin.access": NavNode(
         "admin.access",
         "/config/access",
@@ -233,6 +261,22 @@ NAV_NODES: dict[str, NavNode] = {
         desc_key="config.hub_guardrails_desc",
         desc_fallback="Review access controls and command guardrail profiles.",
         route_owner="config_ui", route_path="/config/security",
+    ),
+    "admin.standard_guardrails": NavNode(
+        "admin.standard_guardrails", "/config/security/standard-guardrails", "security",
+        "config.standard_guardrails_title", "Default guardrails",
+        parent="admin.access", visibility="advanced",
+        desc_key="config.standard_guardrails_desc",
+        desc_fallback="Review non-bypassable built-in safety rules and SSH exceptions.",
+        route_owner="config_ui", route_path="/config/security/standard-guardrails",
+    ),
+    "admin.api_access": NavNode(
+        "admin.api_access", "/config/security/api", "security",
+        "config.api_access_title", "API access",
+        parent="admin.access", visibility="advanced",
+        desc_key="config.api_access_desc",
+        desc_fallback="Token for programs and scripts that call ARIA over the API.",
+        route_owner="config_ui", route_path="/config/security/api",
     ),
     "admin.modules": NavNode(
         "admin.modules",
@@ -301,12 +345,19 @@ NAV_NODES: dict[str, NavNode] = {
         "/config/llm/debug",
         "llm",
         "config.llm_debug_title",
-        "LLM debug",
+        "LLM diagnostics",
         visibility="advanced",
         desc_key="config.llm_debug_desc",
         desc_fallback="Inspect model gateway diagnostics and recent debug data.",
         route_owner="config_ui",
         route_path="/config/llm/debug",
+    ),
+    "admin.viewport_diagnostics": NavNode(
+        "admin.viewport_diagnostics", "/diagnostics/viewport", "stats",
+        "config.viewport_diagnostics_title", "Viewport diagnostics",
+        visibility="advanced", desc_key="config.viewport_diagnostics_desc",
+        desc_fallback="Inspect viewport dimensions and responsive layout signals.",
+        route_owner="config_ui", route_path="/diagnostics/viewport",
     ),
     "help.overview": NavNode(
         "help.overview",
@@ -339,6 +390,10 @@ NAV_NODES: dict[str, NavNode] = {
         desc_fallback="Read ARIA and third-party license agreements.",
         route_owner="static_help_docs",
         route_path="/licenses",
+    ),
+    "help.product_info": NavNode(
+        "help.product_info", "/product-info", "help", "base.nav_product_info", "Produkt-Info",
+        parent="help.overview", route_owner="static_help_docs", route_path="/product-info",
     ),
     "admin.recipes.system": NavNode(
         "admin.recipes.system",
@@ -381,6 +436,18 @@ NAV_NODES: dict[str, NavNode] = {
         parent="memory.overview",
         route_owner="memory_admin_ui",
         route_path="/memories/create",
+    ),
+    "memory.documents": NavNode(
+        "memory.documents",
+        "/memories/documents",
+        "document",
+        "document_management.title",
+        "Manage documents",
+        parent="memory.overview",
+        desc_key="document_management.purpose",
+        desc_fallback="Manage imported documents and their storage consistently.",
+        route_owner="memory_admin_ui",
+        route_path="/memories/documents",
     ),
     "memory.auto": NavNode(
         "memory.auto",
@@ -467,32 +534,39 @@ NAV_NODES: dict[str, NavNode] = {
 # linked from additional menus (for example the Settings hub), but those links
 # are shortcuts and never change the section header rendered by the target.
 CANONICAL_PARENT_SECTION_BY_NAV_ID: dict[str, str] = {
+    "vibelab.workspace": "vibelab",
+    "vibelab.projects": "vibelab",
+    "connections.coding_agent": "vibelab",
     "settings.overview": "settings",
     "settings.persona": "settings",
     "persona.prompts": "settings",
     "persona.appearance": "settings",
     "persona.language": "settings",
-    "settings.updates": "settings",
-    "connections.overview": "settings",
-    "connections.status": "settings",
-    "connections.types": "settings",
-    "connections.templates": "settings",
-    "recipes.overview": "settings",
-    "recipes.mine": "settings",
-    "recipes.start": "settings",
+    "settings.updates": "help",
+    "connections.overview": "connections",
+    "connections.status": "connections",
+    "connections.types": "connections",
+    "connections.templates": "connections",
+    "recipes.overview": "recipes",
+    "recipes.mine": "recipes",
+    "recipes.start": "recipes",
     "admin.intelligence": "settings",
     "admin.llm_profiles": "settings",
     "admin.embeddings": "settings",
+    "admin.llm_costs": "settings",
     "admin.access": "settings",
     "admin.users": "settings",
     "admin.guardrails": "settings",
+    "admin.standard_guardrails": "settings",
+    "admin.api_access": "settings",
     "admin.modules": "settings",
     "admin.ui_audit": "settings",
     "admin.mode": "settings",
     "admin.files": "settings",
     "admin.error_interpreter": "settings",
     "admin.llm_debug": "settings",
-    "admin.recipes.system": "settings",
+    "admin.viewport_diagnostics": "settings",
+    "admin.recipes.system": "recipes",
     "admin.operations": "settings",
     "admin.backup": "settings",
     "admin.logs": "settings",
@@ -500,12 +574,14 @@ CANONICAL_PARENT_SECTION_BY_NAV_ID: dict[str, str] = {
     "memory.overview": "memory",
     "memory.import": "memory",
     "memory.create": "memory",
+    "memory.documents": "memory",
     "memory.auto": "memory",
     "memory.activity_journal": "memory",
     "admin.memory.maintenance": "memory",
     "help.overview": "help",
     "help.qdrant": "help",
     "help.licenses": "help",
+    "help.product_info": "help",
 }
 
 if set(CANONICAL_PARENT_SECTION_BY_NAV_ID) != set(NAV_NODES):
@@ -513,6 +589,7 @@ if set(CANONICAL_PARENT_SECTION_BY_NAV_ID) != set(NAV_NODES):
 
 
 SECTION_ITEMS: dict[str, tuple[str, ...]] = {
+    "vibelab": ("vibelab.workspace", "vibelab.projects", "connections.coding_agent"),
     "settings": (
         "settings.overview",
         "settings.persona",
@@ -524,6 +601,7 @@ SECTION_ITEMS: dict[str, tuple[str, ...]] = {
         "memory.overview",
         "memory.import",
         "memory.create",
+        "memory.documents",
         "memory.auto",
         "memory.activity_journal",
         "admin.memory.maintenance",
@@ -536,14 +614,16 @@ SECTION_ITEMS: dict[str, tuple[str, ...]] = {
         "connections.status",
         "connections.types",
         "connections.templates",
+        "connections.coding_agent",
     ),
-    "help": ("help.overview", "help.qdrant", "help.licenses"),
+    "help": (),
 }
 
 ADMIN_SECTION_ITEMS: tuple[str, ...] = ("settings.overview",)
 
 
 SECTION_NAV_LABELS: dict[str, tuple[str, str]] = {
+    "vibelab": ("vibelab.nav_label", "Vibe:Lab navigation"),
     "settings": ("config.nav_label", "Settings navigation"),
     "memory": ("memories_overview.nav_label", "Memory Navigation"),
     "recipes": ("recipes.nav_label", "Recipes navigation"),
@@ -554,6 +634,7 @@ SECTION_NAV_LABELS: dict[str, tuple[str, str]] = {
 }
 
 SECTION_ROOT_IDS: dict[str, str] = {
+    "vibelab": "vibelab.workspace",
     "settings": "settings.overview",
     "memory": "memory.overview",
     "admin": "settings.overview",
@@ -583,19 +664,19 @@ CONFIG_HUB_GROUPS: tuple[NavGroup, ...] = (
     NavGroup(
         "knowledge_memory", "config.hub_group_memory", "Knowledge & memory", "config.hub_group_memory_desc",
         "Browse, add, import, and maintain remembered knowledge.",
-        ("memory.overview", "memory.create", "memory.import", "memory.auto", "memory.activity_journal", "admin.memory.maintenance"),
+        ("memory.overview", "memory.create", "memory.import", "memory.documents", "memory.auto", "memory.activity_journal", "admin.memory.maintenance"),
         landing_item_id="memory.overview",
     ),
     NavGroup(
         "ai_models", "config.hub_group_ai", "AI & models", "config.hub_group_ai_desc",
         "Model assignments, profiles, embeddings, and intelligence settings.",
-        ("admin.intelligence", "admin.llm_profiles", "admin.embeddings"),
+        ("admin.intelligence", "admin.llm_profiles", "admin.embeddings", "admin.llm_costs"),
         landing_item_id="admin.intelligence",
     ),
     NavGroup(
         "security_access", "config.hub_group_security", "Security & access", "config.hub_group_security_desc",
         "Users, roles, guardrails, backups, and administration access.",
-        ("admin.access", "admin.users", "admin.guardrails", "admin.backup", "admin.mode"),
+        ("admin.access", "admin.users", "admin.guardrails", "admin.standard_guardrails", "admin.api_access", "admin.backup", "admin.mode"),
         landing_item_id="admin.access",
     ),
     NavGroup(
@@ -618,12 +699,20 @@ CONFIG_HUB_GROUPS: tuple[NavGroup, ...] = (
 ADMIN_GROUPS: tuple[NavGroup, ...] = ()
 
 PATH_NODE_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("/config/connections/coding-agent", "connections.coding_agent"),
+    ("/config/memory", "admin.memory.maintenance"),
+    ("/vibelab/projects", "vibelab.projects"),
+    ("/vibelab", "vibelab.workspace"),
     ("/config/connections", "connections.types"),
     ("/config/llm/debug", "admin.llm_debug"),
+    ("/diagnostics/viewport", "admin.viewport_diagnostics"),
+    ("/config/llm/costs", "admin.llm_costs"),
     ("/config/llm", "admin.llm_profiles"),
     ("/config/embeddings", "admin.embeddings"),
     ("/config/users", "admin.users"),
     ("/config/security", "admin.guardrails"),
+    ("/config/security/standard-guardrails", "admin.standard_guardrails"),
+    ("/config/security/api", "admin.api_access"),
     ("/config/files", "admin.files"),
     ("/config/error-interpreter", "admin.error_interpreter"),
     ("/config/backup", "admin.backup"),
@@ -650,6 +739,7 @@ PATH_NODE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/recipes", "recipes.overview"),
     ("/memories/create", "memory.create"),
     ("/memories/import", "memory.import"),
+    ("/memories/documents", "memory.documents"),
     ("/memories/activity-journal", "memory.activity_journal"),
     ("/memories/maintenance", "admin.memory.maintenance"),
     ("/memories/auto-memory", "memory.auto"),
@@ -657,6 +747,7 @@ PATH_NODE_PREFIXES: tuple[tuple[str, str], ...] = (
     ("/memories", "memory.overview"),
     ("/activities", "admin.activities"),
     ("/licenses", "help.licenses"),
+    ("/product-info", "help.product_info"),
     ("/help", "help.overview"),
 )
 
@@ -679,6 +770,7 @@ LEGACY_NAV_IDS = {
         "overview": "memory.overview",
         "import": "memory.import",
         "create": "memory.create",
+        "documents": "memory.documents",
         "activity_journal": "memory.activity_journal",
         "maintenance": "admin.memory.maintenance",
     },
@@ -766,6 +858,8 @@ def _node_href(node: NavNode) -> str:
 def resolve_nav_id(request: Any, nav_id: str = "", legacy_section: str = "", legacy_value: str = "") -> str:
     clean_nav_id = str(nav_id or "").strip()
     owned_nav_id = module_nav_node_id("navigation_shell", clean_nav_id, available_node_ids=tuple(NAV_NODES))
+    if not owned_nav_id:
+        owned_nav_id = module_nav_node_id("vibelab", clean_nav_id, available_node_ids=tuple(NAV_NODES))
     if owned_nav_id:
         return owned_nav_id
     clean_section = str(legacy_section or "").strip()
@@ -801,6 +895,8 @@ def canonical_parent_section(request: Any, nav_id: str = "") -> str:
     if path.startswith("/product-info"):
         return "help"
     if path == "/":
+        return "chat"
+    if path.startswith("/chats"):
         return "chat"
     if path.startswith("/notes"):
         return "notes"
@@ -866,12 +962,103 @@ def _context_section_for(current_id: str, legacy_section: str = "") -> str:
     return ""
 
 
+def _manifest_navigation_rows(field: str) -> list[tuple[str, dict[str, Any]]]:
+    """Return module-owned UI contributions without naming domain owners here."""
+    from aria.modules.registry import MODULE_MANIFESTS
+
+    rows: list[tuple[str, dict[str, Any]]] = []
+    for owner, manifest in MODULE_MANIFESTS.items():
+        for raw in manifest.get(field, ()):
+            if isinstance(raw, dict):
+                rows.append((owner, raw))
+    return rows
+
+
+def _settings_group_rows(request: Any) -> list[dict[str, Any]]:
+    groups: dict[str, dict[str, Any]] = {}
+    for owner, contribution in _manifest_navigation_rows("settings_navigation"):
+        group_id = str(contribution.get("group") or "").strip()
+        if not group_id:
+            continue
+        group = groups.setdefault(group_id, {
+            "id": group_id, "order": int(contribution.get("order", 999)),
+            "title_key": "", "title_fallback": group_id, "icon": "settings",
+            "desc_key": f"config.group.{group_id}_desc", "desc_fallback": "Open this settings group and choose a task.",
+            "landing_nav_id": "", "admin_only": False, "item_ids": [], "item_order": {}, "links": [], "owner_modules": [],
+        })
+        for key in ("title_key", "icon", "landing_nav_id"):
+            if contribution.get(key):
+                group[key] = str(contribution[key])
+        if contribution.get("title_default"):
+            group["title_fallback"] = str(contribution["title_default"])
+        if contribution.get("desc_key"):
+            group["desc_key"] = str(contribution["desc_key"])
+        if contribution.get("desc_default"):
+            group["desc_fallback"] = str(contribution["desc_default"])
+        group["admin_only"] = bool(group["admin_only"] or contribution.get("admin_only"))
+        group["owner_modules"].append(owner)
+        group["item_ids"].extend(str(item) for item in contribution.get("items", ()) if str(item) in NAV_NODES)
+        group["item_order"].update({str(key): int(value) for key, value in contribution.get("item_order", {}).items()})
+        for link in contribution.get("links", ()):
+            if isinstance(link, dict) and str(link.get("href") or "").startswith("/"):
+                group["links"].append(dict(link))
+    visible: list[dict[str, Any]] = []
+    for group in sorted(groups.values(), key=lambda row: (row["order"], row["id"])):
+        is_admin = bool(getattr(request.state, "can_access_advanced_config", False)) and str(
+            getattr(request.state, "auth_role", "") or ""
+        ).lower() == "admin"
+        if group["admin_only"] and not is_admin:
+            continue
+        group["item_ids"] = sorted(
+            (item for item in dict.fromkeys(group["item_ids"]) if _can_see_node(request, NAV_NODES[item])),
+            key=lambda item: (group["item_order"].get(item, 999), group["item_ids"].index(item)),
+        )
+        group["links"] = [
+            link for link in group["links"]
+            if str(link.get("visibility") or "always") != "advanced" or is_admin
+        ]
+        landing = NAV_NODES.get(group["landing_nav_id"])
+        if not landing or not _can_see_node(request, landing):
+            group["landing_nav_id"] = group["item_ids"][0] if group["item_ids"] else ""
+        if not group["item_ids"] and not group["links"]:
+            continue
+        visible.append(group)
+    return visible
+
+
+def _settings_group_tabs(request: Any, current_id: str) -> list[dict[str, Any]]:
+    tabs: list[dict[str, Any]] = []
+    for group in _settings_group_rows(request):
+        landing = NAV_NODES.get(group["landing_nav_id"])
+        if not landing:
+            continue
+        tabs.append({
+            "id": f"settings.group.{group['id']}", "href": _node_href(landing), "icon": group["icon"],
+            "title_key": group["title_key"], "title_fallback": group["title_fallback"],
+            "desc_key": "", "desc_fallback": "", "visible": True, "parent_link": False,
+            "active": current_id in group["item_ids"] or current_id == group["landing_nav_id"],
+        })
+    return tabs
+
+
+def _help_tabs(request: Any, current_id: str) -> list[dict[str, Any]]:
+    rows = sorted(_manifest_navigation_rows("help_navigation"), key=lambda pair: int(pair[1].get("order", 999)))
+    return [
+        _node_dict(request, NAV_NODES[str(row["nav_id"])], active=str(row["nav_id"]) == current_id)
+        for _owner, row in rows if str(row.get("nav_id")) in NAV_NODES
+    ]
+
+
 def context_nav_items(request: Any, current_nav_id: str = "", legacy_section: str = "", legacy_value: str = "") -> list[dict[str, Any]]:
     current_id = _visible_nav_id_or_same_href_fallback(
         request,
         resolve_nav_id(request, current_nav_id, legacy_section, legacy_value),
     )
-    section = _context_section_for(current_id, legacy_section)
+    # The mandatory page header follows the one canonical parent registered
+    # for the route.  Prefix-based legacy grouping made the Coding-Agent pages
+    # look like Settings even though they belong to Vibe:Lab, and made the
+    # /config/memory alias disagree with its Memory parent.
+    section = canonical_parent_section(request, current_id) or _context_section_for(current_id, legacy_section)
     if not section:
         return []
     return nav_section_items(request, section, current_id, "")
@@ -882,20 +1069,69 @@ def context_nav_context(request: Any, current_nav_id: str = "", legacy_section: 
         request,
         resolve_nav_id(request, current_nav_id, legacy_section, legacy_value),
     )
-    section = _context_section_for(current_id, legacy_section)
+    section = canonical_parent_section(request, current_id) or _context_section_for(current_id, legacy_section)
     label_key, label_fallback = SECTION_NAV_LABELS.get(section, ("", "Navigation"))
+    active_group = next((group for group in _settings_group_rows(request) if current_id in group["item_ids"] or current_id == group["landing_nav_id"]), None) if section == "settings" else None
+    if active_group:
+        active_group = dict(active_group)
+        # The group's landing page is the page that lists its tasks; linking
+        # that item back to itself is a dead entry (alpha1110).  It stays in
+        # the list on every sibling page so the landing page remains reachable.
+        landing_id = str(active_group.get("landing_nav_id") or "")
+        active_group["items"] = [
+            _node_dict(request, NAV_NODES[item_id], active=item_id == current_id)
+            for item_id in active_group["item_ids"]
+            if not (item_id == landing_id and item_id == current_id)
+        ]
+        # alpha1155: the task list belongs on the group's landing page only; on a task page it would repeat the
+        # navigation above the content (the tab bar already leads back to the landing page).
+        active_group["show_cards"] = bool(landing_id) and landing_id == current_id
     return {
         "section": section,
         "current_id": current_id,
         "aria_key": label_key,
         "aria_fallback": label_fallback,
         "items": nav_section_items(request, section, current_id, "") if section else [],
+        "active_group": active_group,
+    }
+
+
+def page_header_context(request: Any, current_nav_id: str = "") -> dict[str, Any]:
+    """Return data for the mandatory page header without allowing page markup.
+
+    R1 used to prove only that a page inherited a page-type shell, while R18
+    proved only its canonical parent.  Neither contract constrained the header
+    DOM or typography, so new pages could replace the complete ``page_header``
+    block.  Page-type bases now own that markup and consume this data only.
+    """
+
+    resolved = _visible_nav_id_or_same_href_fallback(
+        request, resolve_nav_id(request, current_nav_id),
+    )
+    node = NAV_NODES.get(resolved)
+    parent = NAV_NODES.get(node.parent) if node and node.parent else None
+    is_vibelab_root = resolved == "vibelab.workspace"
+    return {
+        "id": resolved,
+        "icon": node.icon if node else "settings",
+        "title_key": node.title_key if node else "",
+        "title_fallback": node.title_fallback if node else "",
+        "purpose_key": node.desc_key if node else "",
+        "purpose_fallback": node.desc_fallback if node else "",
+        "parent_href": _node_href(parent) if parent else ("/" if is_vibelab_root else ""),
+        "parent_title_key": parent.title_key if parent else ("base.nav_chat" if is_vibelab_root else ""),
+        "parent_title_fallback": parent.title_fallback if parent else ("ARIA" if is_vibelab_root else ""),
+        "tabs": context_nav_context(request, resolved),
     }
 
 
 def nav_section_items(request: Any, section_id: str, current_nav_id: str = "", legacy_value: str = "") -> list[dict[str, Any]]:
     section = str(section_id or "").strip()
     current_id = resolve_nav_id(request, current_nav_id, section, legacy_value)
+    if section == "settings":
+        return _settings_group_tabs(request, current_id)
+    if section == "help":
+        return _help_tabs(request, current_id)
     current_ancestors = _ancestor_ids(current_id)
     rows: list[dict[str, Any]] = []
     item_ids = _admin_section_item_ids(current_id) if section == "admin" else SECTION_ITEMS.get(section, ())
@@ -997,37 +1233,33 @@ def settings_nav_groups(request: Any) -> list[dict[str, Any]]:
 
 
 def config_hub_groups(request: Any) -> list[dict[str, Any]]:
-    current_id = resolve_nav_id(request) or "settings.overview"
-    current_ancestors = _ancestor_ids(current_id)
     groups: list[dict[str, Any]] = []
-    for group in CONFIG_HUB_GROUPS:
-        landing_node = NAV_NODES.get(group.landing_item_id)
-        landing_href = (
-            _node_href(landing_node)
-            if landing_node is not None and _can_see_node(request, landing_node)
-            else ""
-        )
-        visible_item_ids = tuple(
-            item_id for item_id in group.item_ids if _can_see_node(request, NAV_NODES[item_id])
-        )
-        card_item_ids = tuple(item_id for item_id in visible_item_ids if item_id != group.landing_item_id)
-        if not card_item_ids and group.landing_item_id in visible_item_ids:
-            card_item_ids = (group.landing_item_id,)
-        items = [
-            _node_dict(request, NAV_NODES[item_id], active=item_id == current_id or item_id in current_ancestors)
-            for item_id in card_item_ids
-        ]
-        if not items and not landing_href:
-            continue
+    for group in _settings_group_rows(request):
+        landing_node = NAV_NODES.get(group["landing_nav_id"])
+        items = [_node_dict(request, NAV_NODES[item_id], active=False) for item_id in group["item_ids"]]
+        is_admin = bool(getattr(request.state, "can_access_advanced_config", False)) and str(getattr(request.state, "auth_role", "") or "").lower() == "admin"
+        for link in group["links"]:
+            if str(link.get("visibility") or "always") == "advanced" and not is_admin:
+                continue
+            items.append({
+                "id": str(link.get("id") or ""), "href": str(link["href"]),
+                "icon": str(link.get("icon") or "settings"),
+                "title_key": str(link.get("title_key") or ""),
+                "title_fallback": str(link.get("title_default") or link.get("id") or ""),
+                "desc_key": str(link.get("desc_key") or ""),
+                "desc_fallback": str(link.get("desc_default") or ""),
+                "active": False, "visible": True, "parent_link": False,
+            })
         groups.append(
             {
-                "id": group.id,
-                "title_key": group.title_key,
-                "title_fallback": group.title_fallback,
-                "desc_key": group.desc_key,
-                "desc_fallback": group.desc_fallback,
-                "landing_href": landing_href,
+                "id": group["id"],
+                "title_key": group["title_key"],
+                "title_fallback": group["title_fallback"],
+                "desc_key": group.get("desc_key", ""),
+                "desc_fallback": group.get("desc_fallback", ""),
+                "landing_href": _node_href(landing_node) if landing_node else "",
                 "items": items,
+                "owner_modules": tuple(group["owner_modules"]),
             }
         )
     return groups

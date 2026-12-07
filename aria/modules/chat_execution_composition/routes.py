@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import hmac
 import inspect
 from pathlib import Path
+import re
 import time
 from typing import Any
 from urllib.parse import urlencode
@@ -213,6 +214,7 @@ class ChatExecutionRouteDeps:
     connection_pending_max_age_seconds: int
     forget_signing_secret: str
     pending_signing_secret: str
+    active_chat_id: Callable[[str], str] | None = None
 
 
 def register_chat_execution_routes(app: FastAPI, deps: ChatExecutionRouteDeps) -> None:
@@ -298,7 +300,18 @@ def register_chat_execution_routes(app: FastAPI, deps: ChatExecutionRouteDeps) -
             row = dict(source)
             status = str(row.get("status") or "error")
             result = str(row.get("result") or "")
-            row["display_status"] = "interrupted" if status == "error" and result == "worker_restart" else status
+            compact_reason = result.lower().replace("_", "")
+            reason_key = {
+                "workerrestart": ("jobs_reason_worker_restart", "Unterbrochen: ARIA wurde neu gestartet" if language == "de" else "Interrupted: ARIA was restarted"),
+                "stalepausedtimeout": ("jobs_reason_stale_paused_timeout", "Pausiert und nach Zeitablauf beendet" if language == "de" else "Paused and stopped after the time limit"),
+            }.get(compact_reason)
+            row["technical_reason"] = result if reason_key or (result and re.fullmatch(r"[a-z][a-z0-9_]*", result)) else ""
+            if reason_key:
+                result = _chat_route_text(language, reason_key[0], reason_key[1])
+            elif row["technical_reason"]:
+                result = _chat_route_text(language, "jobs_reason_unknown", "Der Auftrag wurde aus einem technischen Grund beendet" if language == "de" else "The job ended for a technical reason")
+            row["result"] = result
+            row["display_status"] = "interrupted" if status == "error" and compact_reason == "workerrestart" else status
             row["has_warning"] = status == "done" and bool(str(row.get("warning") or "").strip())
             row["is_partial"] = status == "done" and str(row.get("warning") or "") in {
                 "native_agent_budget_incomplete", "native_agent_summary_unavailable",
@@ -310,7 +323,7 @@ def register_chat_execution_routes(app: FastAPI, deps: ChatExecutionRouteDeps) -
             input_tokens = max(0, int(usage.get("input_tokens", 0) or 0))
             usage_summary = f"≈ {locale_number(total_tokens)} Tokens" if total_tokens else ""
             if usage_summary and input_tokens:
-                usage_summary += f" ({round(cache_read * 100 / input_tokens)} % aus Cache)"
+                usage_summary += " (" + _chat_route_text(language, "jobs_cache_percent", "{percent} % aus Cache" if language == "de" else "{percent}% from cache", percent=round(cache_read * 100 / input_tokens)) + ")"
             if usage.get("cost_usd") is not None:
                 cost = f"{float(usage['cost_usd']):.4f}"
                 if language == "de":
@@ -821,6 +834,9 @@ def register_chat_execution_routes(app: FastAPI, deps: ChatExecutionRouteDeps) -
             route_state=route_state,
             deps=deps.execution_deps,
             chat_history=chat_history,
+            job_delivery_context={
+                "chat_id": deps.active_chat_id(username),
+            } if deps.active_chat_id else None,
         )
         execute_flow_ms = int((time.perf_counter() - execute_flow_start) * 1000)
         stamp_start = time.perf_counter()

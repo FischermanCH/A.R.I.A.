@@ -1,0 +1,1 @@
+{% macro info_popover(request, text, extra='') -%}<details class="aria-page-info vibelab-info-inline {{ extra }}"><summary aria-label="{{ tr(request, 'vibelab.info', 'Information') }}" title="{{ tr(request, 'vibelab.info', 'Information') }}">ⓘ</summary><div class="aria-page-info__panel">{{ text }}</div></details>{%- endmacro %}

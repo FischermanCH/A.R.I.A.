@@ -32,6 +32,7 @@ from aria.modules.document_memory.helpers import payload_user_matches
 from aria.modules.document_memory.helpers import slug_user_id
 from aria.modules.document_ingest.ingest import PreparedDocument
 from aria.modules.document_memory.service import DocumentMemoryService
+from aria.modules.document_memory.lifecycle import DocumentLifecycleService
 from aria.modules.model_gateway_clients.embedding import EmbeddingClient
 from aria.modules.platform_primitives.i18n import I18NStore
 from aria.modules.memory.admin_query import MemoryAdminQueryService
@@ -92,6 +93,7 @@ class MemorySkill(BaseSkill):
         self._document_inventory_fallback_cache: dict[
             tuple[str, str], tuple[dict[str, Any], ...]
         ] = {}
+        self._document_lifecycle: DocumentLifecycleService | None = None
         self.last_cleanup_status: dict[str, Any] = {
             "scope": "",
             "user_id": "",
@@ -558,36 +560,51 @@ class MemorySkill(BaseSkill):
     async def _document_guide_payloads(self, *, user_id: str) -> list[dict[str, Any]]:
         guide_collection = self._document_guide_collection_for_user(user_id)
         requested_slug = self._slug_user_id(user_id)
+        active_targets: set[str] = set()
         try:
-            exists = await self.qdrant.collection_exists(collection_name=guide_collection)
-            if not exists:
-                return []
+            lifecycle = self.document_lifecycle_service()
+            active_targets = {
+                str(collection)
+                for row in lifecycle.store.list_documents(user_id)
+                for collection in row.get("physical_collections") or []
+                if str(collection).strip()
+            }
+        except Exception:
+            active_targets = set()
+        try:
             rows: list[dict[str, Any]] = []
-            offset = None
-            while True:
-                points, next_offset = await self.qdrant.scroll(
-                    collection_name=guide_collection,
-                    scroll_filter=None,
-                    limit=200,
-                    offset=offset,
-                    with_payload=True,
-                    with_vectors=False,
-                )
-                for point in points or []:
-                    payload = dict(getattr(point, "payload", {}) or {})
-                    if str(payload.get("source", "")).strip() != "rag_document_guide":
-                        continue
-                    if _is_retired_learning_collection_name(
-                        str(payload.get("target_collection", "") or "")
-                    ):
-                        continue
-                    payload_user = str(payload.get("user_id", "") or "").strip()
-                    if payload_user and not self._payload_user_matches(payload_user, requested_slug):
-                        continue
-                    rows.append(payload)
-                if next_offset is None:
-                    break
-                offset = next_offset
+            collection_names = [
+                name for name in await self._list_collection_names()
+                if name == guide_collection or name.startswith(f"{guide_collection}_dim_")
+            ]
+            for physical_guide_collection in collection_names:
+                offset = None
+                while True:
+                    points, next_offset = await self.qdrant.scroll(
+                        collection_name=physical_guide_collection,
+                        scroll_filter=None,
+                        limit=200,
+                        offset=offset,
+                        with_payload=True,
+                        with_vectors=False,
+                    )
+                    for point in points or []:
+                        payload = dict(getattr(point, "payload", {}) or {})
+                        if str(payload.get("source", "")).strip() != "rag_document_guide":
+                            continue
+                        if _is_retired_learning_collection_name(
+                            str(payload.get("target_collection", "") or "")
+                        ):
+                            continue
+                        payload_user = str(payload.get("user_id", "") or "").strip()
+                        if payload_user and not self._payload_user_matches(payload_user, requested_slug):
+                            continue
+                        if active_targets and str(payload.get("target_collection", "") or "").strip() not in active_targets:
+                            continue
+                        rows.append(payload)
+                    if next_offset is None:
+                        break
+                    offset = next_offset
             return rows
         except Exception:
             return []
@@ -595,7 +612,23 @@ class MemorySkill(BaseSkill):
     async def _document_meta_payloads(self, *, user_id: str) -> list[dict[str, Any]]:
         """Read the active per-user document MetaCatalog without touching chunks."""
 
-        collection = document_meta_collection_for_user(user_id)
+        base_collection = document_meta_collection_for_user(user_id)
+        collection = base_collection
+        try:
+            dimensions = {
+                int(row.get("embedding_dimension") or 0)
+                for row in self.document_lifecycle_service().store.list_documents(user_id)
+                if int(row.get("embedding_dimension") or 0) > 0
+            }
+            if len(dimensions) == 1:
+                target_dimension = next(iter(dimensions))
+                base_dimension = await self._get_collection_vector_size(base_collection)
+                dimension_collection = f"{base_collection}_dim_{target_dimension}"
+                names = await self._list_collection_names()
+                if dimension_collection in names and base_dimension != target_dimension:
+                    collection = dimension_collection
+        except Exception:
+            collection = base_collection
         try:
             if not await self.qdrant.collection_exists(collection_name=collection):
                 return []
@@ -886,9 +919,19 @@ class MemorySkill(BaseSkill):
         }
         return SkillResult(skill_name=self.name, content=truncated, success=True, tokens_saved=saved, metadata=metadata)
 
-    async def rebuild_document_meta_catalog(self, *, user_id: str) -> dict[str, Any]:
+    async def rebuild_document_meta_catalog(
+        self,
+        *,
+        user_id: str,
+        embedding_client: Any | None = None,
+        guides: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
         self._invalidate_document_inventory_cache()
-        guides = await self._document_catalog_payloads(user_id=user_id)
+        guide_rows = (
+            [dict(row) for row in guides]
+            if guides is not None
+            else await self._document_catalog_payloads(user_id=user_id)
+        )
 
         class _SkillEmbeddingAdapter:
             def __init__(self, skill: MemorySkill) -> None:
@@ -922,10 +965,10 @@ class MemorySkill(BaseSkill):
 
         store = DocumentMetaCatalogStore(
             qdrant=self.qdrant,
-            embedding_client=_SkillEmbeddingAdapter(self),
+            embedding_client=embedding_client or _SkillEmbeddingAdapter(self),
             collection_name=document_meta_collection_for_user(user_id),
         )
-        return await store.rebuild_from_guides(user_id=user_id, guides=guides)
+        return await store.rebuild_from_guides(user_id=user_id, guides=guide_rows)
 
     async def rebuild_document_meta_catalogs_for_known_users(self) -> dict[str, Any]:
         users = await self._discover_users_from_collections()
@@ -1449,13 +1492,24 @@ class MemorySkill(BaseSkill):
         document: PreparedDocument,
         base_collection: str | None = None,
         source: str = "rag_upload",
+        source_mode: str | None = None,
+        original_bytes: bytes = b"",
     ) -> SkillResult:
         return await DocumentMemoryService(self).store_document(
             user_id=user_id,
             document=document,
             base_collection=base_collection,
             source=source,
+            source_mode=source_mode,
+            original_bytes=original_bytes,
         )
+
+    def document_lifecycle_service(self) -> DocumentLifecycleService:
+        service = self._document_lifecycle
+        if service is None or service.project_root != self._project_root:
+            service = DocumentLifecycleService(self, project_root=self._project_root)
+            self._document_lifecycle = service
+        return service
 
     async def _recall(
         self,
@@ -2182,6 +2236,50 @@ class MemorySkill(BaseSkill):
         self._set_last_cleanup_status(scope="user", user_id=user_id, removed=removed)
         return removed
 
+    async def memories_with_turn_provenance(self, user_id: str, turn_ids: Sequence[str]) -> list[dict[str, str]]:
+        """Return only points whose persisted provenance names an exact chat turn.
+
+        Free text is deliberately never inspected: missing provenance cannot
+        authorise forgetting.
+        """
+        wanted = {str(value).strip() for value in turn_ids if str(value).strip()}
+        if not wanted:
+            return []
+        slug = self._slug_user_id(user_id)
+        matches: list[dict[str, str]] = []
+        for collection in await self._list_collection_names():
+            if slug not in str(collection).lower():
+                continue
+            offset = None
+            while True:
+                points, offset = await self.qdrant.scroll(
+                    collection_name=collection, limit=100, offset=offset,
+                    with_payload=True, with_vectors=False,
+                )
+                for point in points or []:
+                    payload = dict(getattr(point, "payload", {}) or {})
+                    provenance = payload.get("provenance")
+                    provenance = provenance if isinstance(provenance, Mapping) else {}
+                    exact = str(provenance.get("turn_id") or payload.get("source_turn_id") or "").strip()
+                    if exact in wanted and payload_user_matches(payload.get("user_id"), user_id):
+                        matches.append({"collection": str(collection), "id": str(getattr(point, "id", "")), "turn_id": exact})
+                if offset is None:
+                    break
+        return matches
+
+    async def forget_memories_by_turn_provenance(self, user_id: str, turn_ids: Sequence[str]) -> int:
+        rows = await self.memories_with_turn_provenance(user_id, turn_ids)
+        grouped: dict[str, list[str | int]] = {}
+        for row in rows:
+            grouped.setdefault(row["collection"], []).append(self._coerce_point_id(row["id"]))
+        for collection, point_ids in grouped.items():
+            await self.qdrant.delete(
+                collection_name=collection,
+                points_selector=PointIdsList(points=point_ids),
+                wait=True,
+            )
+        return len(rows)
+
     def _is_memory_collection_name(self, collection: str) -> bool:
         name = str(collection or "").strip().lower()
         if not name:
@@ -2301,12 +2399,13 @@ class MemorySkill(BaseSkill):
         document_id: str = "",
         document_name: str = "",
     ) -> int:
-        return await DocumentMemoryService(self).delete_document(
-            user_id,
-            collection,
+        result = await self.document_lifecycle_service().delete_document(
+            owner=user_id,
+            collection=collection,
             document_id=document_id,
             document_name=document_name,
         )
+        return result.removed_chunks if result.ok else 0
 
     async def update_memory_point(self, user_id: str, collection: str, point_id: str, text: str) -> bool:
         clean_collection = str(collection).strip()

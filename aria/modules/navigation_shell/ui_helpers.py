@@ -30,6 +30,11 @@ _MAIN_UI_I18N = I18NStore(Path(__file__).resolve().parents[2] / "i18n")
 
 _MARKDOWN_LINK_RE = re.compile(r"\[(.+?)\]\(((?:https?://|/)[^\s)]+)\)")
 _MARKDOWN_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+# `*italic*`: the markers must hug the text and may not touch a word character or another `*`
+# (so `2*3*4` and `**bold**` stay untouched).
+_MARKDOWN_ITALIC_RE = re.compile(r"(?<![*\w])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![*\w])")
+_MARKDOWN_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
+_BARE_URL_RE = re.compile(r"https?://(?:(?!&(?:quot|lt|gt|#x27);)[^\s<>\"])+")
 _RENDERED_LINK_RE = re.compile(
     r'(<a href="[^"]*" target="_blank" rel="noopener noreferrer">.*?</a>)'
 )
@@ -113,19 +118,74 @@ def render_assistant_message_html(text: str) -> Markup:
             return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{label}</a>'
 
         rendered_line = _MARKDOWN_LINK_RE.sub(_replace_link, escaped_line)
+        def _link_bare_urls(part: str) -> str:
+            def _bare(match: re.Match[str]) -> str:
+                url = match.group(0)
+                tail = ""
+                while url:
+                    last = url[-1]
+                    if last in ".,:!?*":
+                        pass
+                    elif last == ")" and url.count(")") > url.count("("):
+                        pass
+                    elif last == ";" and not re.search(r"&#?\w+;$", url):
+                        pass
+                    else:
+                        break
+                    tail = last + tail
+                    url = url[:-1]
+                if len(url) <= len("https://"):
+                    return match.group(0)
+                return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{url}</a>{tail}'
+
+            return _BARE_URL_RE.sub(_bare, part)
+
+        def _render_text_part(part: str) -> str:
+            # Bold first so `**https://x**` keeps its URL out of the bold markers.
+            bold = _MARKDOWN_BOLD_RE.sub(r"<strong>\1</strong>", part)
+            bold = _MARKDOWN_ITALIC_RE.sub(r"<em>\1</em>", bold)
+            return "".join(
+                chunk if chunk.startswith("<a ") else _link_bare_urls(chunk)
+                for chunk in re.split(r"(<a href=\"[^\"]*\" target=\"_blank\" rel=\"noopener noreferrer\">.*?</a>)", bold)
+            )
+
         return "".join(
-            part if part.startswith("<a ") else _MARKDOWN_BOLD_RE.sub(r"<strong>\1</strong>", part)
+            part if part.startswith("<a ") else _render_text_part(part)
             for part in _RENDERED_LINK_RE.split(rendered_line)
         )
 
     def _inline(raw_value: str) -> str:
         parts = re.split(r"(`[^`\n]+`)", str(raw_value or ""))
-        return "".join(
+        segments = [
             f"<code>{html.escape(part[1:-1])}</code>"
             if len(part) >= 2 and part.startswith("`") and part.endswith("`")
             else _plain_inline(part)
             for part in parts
-        )
+        ]
+        # Bold may wrap inline code (``**`pwd`:**``): its markers then sit in
+        # different text parts. Pair the leftover markers across the parts and
+        # never touch the inside of a rendered code span.
+        is_code = [len(part) >= 2 and part.startswith("`") and part.endswith("`") for part in parts]
+        markers = sum(segment.count("**") for segment, code in zip(segments, is_code) if not code)
+        if markers < 2:
+            return "".join(segments)
+        pairs_left = markers // 2 * 2
+        seen = 0
+        out: list[str] = []
+        for segment, code in zip(segments, is_code):
+            if code or "**" not in segment:
+                out.append(segment)
+                continue
+            pieces = segment.split("**")
+            rebuilt = pieces[0]
+            for piece in pieces[1:]:
+                if seen < pairs_left:
+                    rebuilt += ("<strong>" if seen % 2 == 0 else "</strong>") + piece
+                else:
+                    rebuilt += "**" + piece
+                seen += 1
+            out.append(rebuilt)
+        return "".join(out)
 
     raw_lines = str(text or "").splitlines()
     rendered: list[str] = []
@@ -166,6 +226,15 @@ def render_assistant_message_html(text: str) -> Markup:
                 + "</tbody></table></div>"
             )
             continue
+        heading = _MARKDOWN_HEADING_RE.match(line)
+        if heading:
+            level = len(heading.group(1))
+            rendered.append(
+                f'<div class="assistant-heading assistant-h{level}" role="heading" aria-level="{level + 1}">'
+                f"{_inline(heading.group(2))}</div>"
+            )
+            index += 1
+            continue
         unordered = re.match(r"^\s*[-*+]\s+(.+)$", line)
         if unordered:
             items: list[str] = []
@@ -179,6 +248,7 @@ def render_assistant_message_html(text: str) -> Markup:
             continue
         ordered = re.match(r"^\s*\d+[.)]\s+(.+)$", line)
         if ordered:
+            start_number = int(re.match(r"^\s*(\d+)", line).group(1))
             items = []
             while index < len(raw_lines):
                 match = re.match(r"^\s*\d+[.)]\s+(.+)$", raw_lines[index])
@@ -186,11 +256,34 @@ def render_assistant_message_html(text: str) -> Markup:
                     break
                 items.append(_inline(match.group(1)))
                 index += 1
-            rendered.append("<ol>" + "".join(f"<li>{item}</li>" for item in items) + "</ol>")
+            start_attr = f' start="{start_number}"' if start_number != 1 else ""
+            rendered.append(f"<ol{start_attr}>" + "".join(f"<li>{item}</li>" for item in items) + "</ol>")
             continue
         rendered.append(_inline(line))
         index += 1
-    return Markup("<br>".join(rendered))
+    # Block elements (lists, code, tables, headings) carry their own spacing. Text lines are joined by one
+    # line break; any run of blank lines is ONE paragraph gap. A blank line next to a block adds nothing
+    # (alpha1124: every blank line used to become a `<br>`, which stacked up to ~200 px of empty space).
+    pieces: list[str] = []
+    previous = ""
+    gap = False
+    for part in rendered:
+        if not part:
+            gap = True
+            continue
+        is_block = part.startswith(("<pre>", "<ul>", "<ol", '<div class="assistant-'))
+        if is_block:
+            pieces.append(part)
+            previous = "block"
+        else:
+            if previous == "text":
+                pieces.append("<br><br>" if gap else "<br>")
+            elif previous == "block" and not gap:
+                pieces.append("<br>")      # a continuation line right under a list item
+            pieces.append(part)
+            previous = "text"
+        gap = False
+    return Markup("".join(pieces))
 
 
 def intent_badge(intents: list[str], recipe_errors: list[str] | None = None) -> tuple[str, str]:

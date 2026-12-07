@@ -1,0 +1,32 @@
+{% extends "page_types/settings_page.html" %}
+{% from "_ui_clarity.html" import ui_settings_section with context %}
+{% block page_body %}
+{% set config_ui_costs_save_path = module_route_path('config_ui', '/config/llm/costs/save') %}
+<main class="config-layout config-domain-layout config-domain-surface-layout config-costs-layout">
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
+  <p class="ui-page-purpose">{{ tr(request, 'config_costs.page_purpose', 'Hier siehst du, was die API-Aufrufe von A.R.I.A. in diesem Monat gekostet haben, und kannst ein Monatslimit für alle Modelle zusammen setzen.') }}</p>
+  {% call ui_settings_section(tr(request, 'config_costs.month_title', 'Laufender Monat'), tr(request, 'config_costs.month_desc', 'Summe aller bezifferten Modellaufrufe seit dem Monatsersten.'), 'costs-month', cost_usd_text, false) %}
+    <p data-costs-total class="config-costs-total is-{{ cost_level }}"><strong>{{ cost_usd_text }}</strong> · {{ cost_month }} · {{ cost_priced_requests }} {{ tr(request, 'config_costs.priced_requests', 'bezifferte Aufrufe') }}</p>
+    {% if cost_share is not none %}<p data-costs-share><progress max="100" value="{{ [cost_share, 100]|min }}"></progress> {{ cost_share }} % {{ tr(request, 'config_costs.of_limit', 'vom Monatslimit') }} ({{ cost_limit_text }})</p>{% endif %}
+    {% if cost_by_model %}
+    <table class="prompt-table" data-costs-by-model>
+      <thead><tr><th>{{ tr(request, 'config_costs.col_model', 'Modell') }}</th><th>{{ tr(request, 'config_costs.col_kind', 'Art') }}</th><th>{{ tr(request, 'config_costs.col_cost', 'Kosten') }}</th></tr></thead>
+      <tbody>{% for row in cost_by_model %}<tr><td>{{ row.model }}</td><td>{{ tr(request, 'config_costs.kind_' ~ row.kind, row.kind) }}</td><td>{{ row.cost_text }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="hint-text">{{ tr(request, 'config_costs.none_yet', 'In diesem Monat gibt es noch keine bezifferten Kosten.') }}</p>{% endif %}
+    <p class="hint-text">{{ tr(request, 'config_costs.source_hint', 'Quelle ist die eigene Nutzungsstatistik von A.R.I.A. Das Restguthaben beim Anbieter lässt sich mit einem API-Schlüssel nicht abfragen und wird nicht geschätzt.') }}</p>
+  {% endcall %}
+  {% call ui_settings_section(tr(request, 'config_costs.limit_title', 'Monatslimit'), tr(request, 'config_costs.limit_desc', 'Ein gemeinsames Limit über alle Modelle. Es färbt den Kosten-Chip oben (gelb ab 80 %, rot ab 95 %) und zeigt dort den Prozentanteil. Es sperrt keine Aufrufe.'), 'costs-limit', cost_limit_text or tr(request, 'config_costs.no_limit', 'kein Limit'), false) %}
+    <form method="post" action="{{ config_ui_costs_save_path }}" class="editor-form">
+      <input type="hidden" name="return_to" value="{{ return_to or '' }}">
+      <label>
+        {{ tr(request, 'config_costs.limit_label', 'Monatslimit (USD)') }}
+        <input name="monthly_cost_limit" value="{{ cost_limit|e }}" inputmode="decimal" maxlength="12" placeholder="20">
+        <span class="hint-text">{{ tr(request, 'config_costs.limit_hint', 'Leer: kein Limit, der Chip zeigt nur den Betrag.') }}</span>
+      </label>
+      <button type="submit">{{ tr(request, 'config_costs.save', 'Limit speichern') }}</button>
+    </form>
+  {% endcall %}
+</main>
+{% endblock %}

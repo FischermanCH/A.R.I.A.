@@ -11,6 +11,8 @@ from typing import Any
 
 MODULE_MANIFEST: dict[str, Any] = {
     "id": "release_update",
+    "settings_navigation": [{"group": "operations", "order": 50, "items": ["settings.updates"], "item_order": {"settings.updates": 25}}],
+    "help_navigation": [{"nav_id": "settings.updates", "order": 40}],
     "name": "Release Update",
     "status": "import_boundary_active",
     "lifecycle": "bootstrap_static",
@@ -20,6 +22,7 @@ MODULE_MANIFEST: dict[str, Any] = {
         "/health",
         "/update-reconnect-sw.js",
         "/updates",
+        "/updates/check",
         "/updates/running",
         "/updates/relogin",
         "/updates/run",

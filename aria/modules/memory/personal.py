@@ -1151,12 +1151,15 @@ async def store_personal_claim(
         "collection": collection,
         "memory_type": memory_type,
         "source": "personal_claim",
-        "payload_metadata": personal_claim_payload(
-            normalized,
-            status=initial_status,
-            relation=relation_name,
-            supersedes=target_id if superseding else "",
-        ),
+        "payload_metadata": {
+            **personal_claim_payload(
+                normalized,
+                status=initial_status,
+                relation=relation_name,
+                supersedes=target_id if superseding else "",
+            ),
+            **({"provenance": {"turn_id": _clean_text(request_id, limit=180)}} if _clean_text(request_id, limit=180) else {}),
+        },
     }
     for attempt in range(3):
         store_result = await memory_skill.execute(query=normalized["value"], params=store_params)
@@ -1184,12 +1187,15 @@ async def store_personal_claim(
             user_id,
             stored_collection,
             point_id,
-            personal_claim_payload(
-                normalized,
-                status=initial_status,
-                relation=relation_name,
-                supersedes=target_id if superseding else "",
-            ),
+            {
+                **personal_claim_payload(
+                    normalized,
+                    status=initial_status,
+                    relation=relation_name,
+                    supersedes=target_id if superseding else "",
+                ),
+                **({"provenance": {"turn_id": _clean_text(request_id, limit=180)}} if _clean_text(request_id, limit=180) else {}),
+            },
         )
         if not adopted:
             return {

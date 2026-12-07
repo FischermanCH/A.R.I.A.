@@ -7,7 +7,7 @@ import shlex
 from collections.abc import Mapping
 from typing import Any, Callable
 
-from aria.modules.runtime_guardrails.guardrails import clean_guardrail_recipe_ids, evaluate_guardrail, resolve_guardrail_profile, ssh_command_hits_absolute_block
+from aria.modules.runtime_guardrails.guardrails import clean_guardrail_recipe_ids, evaluate_guardrail, evaluate_standard_ssh_guardrails, resolve_guardrail_profile, ssh_command_hits_absolute_block
 from aria.modules.recipe_runtime.contracts import DIRECT_SSH_RECIPE_ID
 from aria.modules.recipe_runtime.contracts import RECIPE_SSH_NONZERO_EXIT_ERROR
 from aria.modules.recipe_runtime.contracts import build_recipe_runtime_skill_name
@@ -76,6 +76,7 @@ class SSHRuntime:
         self.normalize_spaces = normalize_spaces
         self.truncate_text = truncate_text
         self.extract_held_packages = extract_held_packages
+        self.standard_guardrail_binaries: Callable[[], tuple[str, ...]] | None = None
 
     @staticmethod
     def _extract_warning_hints(stdout: str, stderr: str) -> list[str]:
@@ -172,6 +173,26 @@ class SSHRuntime:
                 error=recipe_ssh_error("empty_command"),
             )
         lowered = self.normalize_spaces(command).lower()
+        configured_agent_binaries = (
+            tuple(self.standard_guardrail_binaries())
+            if callable(self.standard_guardrail_binaries) else ()
+        )
+        standard_guardrail = evaluate_standard_ssh_guardrails(
+            settings=self.settings,
+            connection_ref=connection_ref,
+            command=command,
+            configured_agent_binaries=configured_agent_binaries,
+        )
+        if not standard_guardrail.allowed:
+            return SkillResult(
+                skill_name=build_recipe_runtime_skill_name(skill_id),
+                content="",
+                success=False,
+                error=(
+                    "Coding-Agents laufen nur im Vibe:Lab in einem Projekt. "
+                    "Standard-Guardrail: /config/security/standard-guardrails"
+                ),
+            )
         if ssh_command_hits_absolute_block(command):
             return SkillResult(
                 skill_name=build_recipe_runtime_skill_name(skill_id),

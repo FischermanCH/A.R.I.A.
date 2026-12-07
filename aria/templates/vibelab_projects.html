@@ -1,0 +1,27 @@
+{% extends "page_types/overview_page.html" %}
+{% from "_vibelab_info.html" import info_popover with context %}
+{% block page_header %}
+<section class="config-card connection-overview-shell"><header class="connection-overview-header">
+  <div class="vibelab-title-row"><h1>{{ tr(request, 'vibelab.projects.title', 'Projects') }}</h1>{{ info_popover(request, tr(request, 'vibelab.projects.subtitle', 'A project is a project folder on an SSH host. You attach coding agents to it.')) }}</div>
+  <div class="button-row"><a class="button-like ui-secondary-action" data-ui-back-link="true" href="/vibelab">{{ tr(request, 'vibelab.back_workspace', 'Back to workspace') }}</a><a class="button-like ui-primary-action" href="/vibelab/projects/new">{{ tr(request, 'vibelab.projects.create', 'Create project') }}</a></div>
+</header>{% include "_vibelab_tabs.html" %}{% if info %}<div class="alert ok">{{ info }}</div>{% endif %}{% if error %}<div class="alert err">{{ error }}</div>{% endif %}</section>
+{% endblock %}
+{% block page_body %}
+<main class="config-layout config-domain-layout vibelab-management-layout">
+<section class="connection-card-grid vibelab-project-grid" aria-label="{{ tr(request, 'vibelab.projects.title', 'Projects') }}">
+{% for project in projects %}
+  <article class="config-card connection-card">
+    <div class="connection-card-header"><div><h3>{{ project.name }}</h3>{% if project.description %}<p>{{ project.description }}</p>{% endif %}</div><span class="pill status-ok">{{ 'LLM' if project.default_pane_type == 'llm' else tr(request, 'vibelab.pane.agent', 'Coding agent') }}</span></div>
+    <p><code>{{ project.project_folder or project.repo_relative_path }}</code></p>
+    {% if project.agents %}<p class="vibelab-connection-agents">{% for a in project.agents %}<span class="pill status-ok">{{ a.display_label }}</span>{% endfor %}</p>{% elif project.agent %}<p>{{ project.agent.display_label }}</p>{% else %}<p class="hint-text">{{ tr(request, 'vibelab.projects.no_agent', 'No coding agent assigned') }}</p>{% endif %}
+    <p>{{ tr(request, 'vibelab.projects.quota_usage', 'Upload usage') }}: {{ project.upload_usage_label }} {{ tr(request, 'vibelab.projects.quota_of', 'of') }} {{ project.quota_label }} · {{ project.autonomy }}</p>
+    <p data-worktree-count="{{ project.worktree_count }}" data-worktree-size="{{ project.worktree_size }}">{{ tr(request, 'vibelab.projects.worktrees', 'Working copies') }}: {{ project.worktree_count }} · {{ project.worktree_size_label }}{% if project.worktree_free_bytes is defined and project.worktree_free_bytes < 2147483648 %} · <span class="status-chip status-warn">{{ tr(request, 'vibelab.projects.disk_low', 'Less than 2 GiB free') }}</span>{% endif %}</p>
+    {% if is_admin and project.worktree_count %}<details{% if cleanup_preview == project.project_id %} open{% endif %}><summary>{{ tr(request, 'vibelab.projects.worktree_cleanup', 'Clean up working copies') }}</summary><ul>{% for item in project.worktree_rows or [] %}<li><code>{{ item.branch }}</code> · {{ tr(request, 'vibelab.projects.wt_changed', 'changed') if item.changed else (tr(request, 'vibelab.projects.wt_applied', 'applied') if item.merged else tr(request, 'vibelab.projects.wt_pending', 'not applied')) }}</li>{% endfor %}</ul><p class="hint-text">{{ tr(request, 'vibelab.projects.worktree_cleanup_hint', 'Only clean working copies whose changes were already applied are removed. Changes are always kept.') }}</p><form method="post" action="/vibelab/projects/{{ project.project_id }}/worktrees/cleanup"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><label>{{ tr(request, 'vibelab.projects.type_project_name', 'Project name to confirm') }}<input name="confirmation" autocomplete="off" required></label><button type="submit" class="ui-danger-action">{{ tr(request, 'vibelab.projects.worktree_cleanup', 'Clean up working copies') }}</button></form></details>{% endif %}
+    <div class="button-row"><a class="ui-secondary-action" href="/vibelab/projects/{{ project.project_id }}">{{ tr(request, 'vibelab.projects.edit', 'Edit') }}</a></div>
+  </article>
+{% else %}
+  <article class="config-card"><h3>{{ tr(request, 'vibelab.projects.empty_title', 'No Vibe:Lab project yet') }}</h3><p>{{ tr(request, 'vibelab.projects.empty_hint', 'Create a project and open it in a workspace.') }}</p></article>
+{% endfor %}
+</section>
+</main>
+{% endblock %}

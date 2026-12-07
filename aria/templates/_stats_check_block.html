@@ -8,7 +8,7 @@
     </div>
     <p>{{ row.summary }}</p>
     {% if row.detail %}<small>{{ row.detail }}</small>{% endif %}
-    {% if row.url and (row.status != 'ok' or row.key == 'connections') %}<a class="stats-check-tile__action" href="{{ row.url }}">{{ row.action }}</a>{% endif %}
+    {% if row.url and (row.status != 'ok' or row.key == 'connections') and row.status != 'neutral' %}<a class="stats-check-tile__action" href="{{ row.url }}">{{ row.action }}</a>{% endif %}
   </article>
   {% endfor %}
 </div>

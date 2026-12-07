@@ -86,6 +86,8 @@ class MemoryConfig(BaseModel):
     collection: str = "aria_memory"
     embedding_fingerprint: str = ""
     embedding_model: str = ""
+    document_source_default: Literal["off", "extracted_text", "original"] = "extracted_text"
+    document_source_quota_bytes: int = Field(default=2 * 1024**3, ge=1024**2, le=1024**4)
     top_k: int = 3
     collections: "MemoryCollectionsConfig" = Field(default_factory=lambda: MemoryCollectionsConfig())
 
@@ -135,6 +137,7 @@ class AgenticLoopFeatureConfig(BaseModel):
     native_agent_mcp_enabled: bool = False
     activity_journal_enabled: bool = True
     activity_journal_retention_days: int = Field(default=90, ge=7, le=365)
+    chat_archive_retention_days: int = Field(default=90, ge=1, le=3650)
     native_agent_mcp_vision_enabled: bool = True
     native_agent_mcp_vision_max_live_images: int = Field(default=4, ge=1, le=12)
     native_agent_mcp_vision_max_lifetime_images: int = Field(default=24, ge=1, le=96)
@@ -177,6 +180,9 @@ UI_THEME_OPTIONS = (
     "pixel",
     "crt-amber",
     "deep-space",
+    "steampunk",
+    "fischerman",
+    "scifi",
 )
 UI_BACKGROUND_FILE_EXTENSIONS = (".png", ".webp", ".jpg", ".jpeg", ".svg", ".avif")
 UI_BACKGROUND_DEFAULT = "grid-signal"
@@ -296,6 +302,116 @@ def normalize_ui_theme(value: str | None) -> str:
     return clean if clean in UI_THEME_OPTIONS else "matrix"
 
 
+SCIFI_DEFAULT_HUE = 210
+SCIFI_DEFAULT_WARM = "#ff9a3c"
+
+
+def normalize_scifi_hue(value: object) -> int:
+    try:
+        return int(float(str(value).strip())) % 360
+    except (TypeError, ValueError):
+        return SCIFI_DEFAULT_HUE
+
+
+def normalize_scifi_warm(value: object) -> str:
+    clean = str(value or "").strip().lower()
+    if len(clean) == 7 and clean[0] == "#" and all(ch in "0123456789abcdef" for ch in clean[1:]):
+        return clean
+    return SCIFI_DEFAULT_WARM
+
+
+def normalize_scifi_vivid(value: object) -> int:
+    """Colour intensity 0-100 (0 = the calm default look, 100 = the fully saturated pure colour)."""
+    try:
+        return max(0, min(100, int(float(str(value).strip()))))
+    except (TypeError, ValueError):
+        return 0
+
+
+def scifi_sat_lum(vivid: object) -> tuple[str, str]:
+    """Saturation and lightness of the accent for an intensity: 0 -> hsl(h 59% 78.5%) (as before), 100 -> hsl(h 100% 50%) (pure #00ff00 at 120)."""
+    level = normalize_scifi_vivid(vivid)
+    return f"{round(59 + level * 0.41, 1)}%", f"{round(78.5 - level * 0.285, 1)}%"
+
+
+def scifi_style_attribute(hue: object, warm: object, vivid: object = 0) -> str:
+    """Inline custom properties for the Warp Core theme (values are normalized, so nothing unsafe reaches the page)."""
+    sat, lum = scifi_sat_lum(vivid)
+    return f"--sf-h:{normalize_scifi_hue(hue)};--sf-warm:{normalize_scifi_warm(warm)};--sf-sat:{sat};--sf-lum:{lum};"
+
+
+APPEARANCE_FONTS = {
+    "system": 'system-ui, -apple-system, "Segoe UI", sans-serif',
+    "serif": 'Georgia, "Times New Roman", serif',
+    "mono": 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
+    "terminal": '"VT323", "IBM Plex Mono", monospace',
+}
+APPEARANCE_COLOR_KEYS = ("accent", "mark", "bg", "card", "text")
+APPEARANCE_LIVING_THEMES = frozenset({"steampunk", "fischerman", "scifi"})
+
+
+def _appearance_hex(value: object) -> str:
+    clean = str(value or "").strip().lower()
+    if len(clean) == 7 and clean[0] == "#" and all(ch in "0123456789abcdef" for ch in clean[1:]):
+        return clean
+    return ""
+
+
+def _appearance_int(value: object, low: int, high: int) -> int | None:
+    try:
+        number = int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        return None
+    return number if low <= number <= high else None
+
+
+def normalize_appearance(raw: object) -> dict[str, Any]:
+    """Whitelist of what the user may change: five colours (all or none), a font key, text size %, radius px, border px. Anything else is dropped."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, Any] = {}
+    colors = {key: _appearance_hex(raw.get(key)) for key in APPEARANCE_COLOR_KEYS}
+    if all(colors.values()):
+        out.update(colors)
+    font = str(raw.get("font") or "").strip().lower()
+    if font in APPEARANCE_FONTS:
+        out["font"] = font
+    for key, low, high in (("size", 90, 115), ("radius", 0, 20), ("border", 0, 3)):
+        number = _appearance_int(raw.get(key), low, high)
+        if number is not None:
+            out[key] = number
+    return out
+
+
+def _appearance_on_accent(accent: str) -> str:
+    channels = [int(accent[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return "#06100c" if luminance > 0.3 else "#ffffff"
+
+
+def appearance_render(appearance: object, theme: str) -> dict[str, Any]:
+    """What the page needs: body attribute flag, body inline style, html inline style. Living themes (own frame/effects) ignore it."""
+    data = normalize_appearance(appearance)
+    if not data or theme in APPEARANCE_LIVING_THEMES:
+        return {"custom": False, "body_style": "", "html_style": ""}
+    body = ""
+    custom = all(key in data for key in APPEARANCE_COLOR_KEYS)
+    if custom:
+        body += (f"--ap-accent:{data['accent']};--ap-mark:{data['mark']};--ap-bg:{data['bg']};--ap-card:{data['card']};"
+                 f"--ap-text:{data['text']};--ap-on-accent:{_appearance_on_accent(data['accent'])};")
+    if "radius" in data:
+        body += f"--ui-control-radius:{data['radius']}px;"
+    if "border" in data:
+        body += f"--ui-control-border-width:{data['border']}px;"
+    html_style = ""
+    if "font" in data:
+        html_style += f"--aria-body-font:{APPEARANCE_FONTS[data['font']]};"
+    if "size" in data:
+        html_style += f"font-size:{data['size']}%;"
+    return {"custom": custom, "body_style": body, "html_style": html_style}
+
+
 def normalize_ui_background(value: str | None, static_dir: Path | None = None) -> str:
     clean = _canonical_ui_background_slug(value)
     options = ui_background_values(static_dir)
@@ -314,8 +430,16 @@ class UIConfig(BaseModel):
     language: str = "de"
     theme: str = "matrix"
     background: str = "grid"
+    # Warp Core theme (alpha1167): main hue 0-359 (210 = ice blue) and the mark/accent colour (#rrggbb).
+    scifi_hue: int = 210
+    scifi_warm: str = "#ff9a3c"
+    scifi_vivid: int = 0              # alpha1174: colour intensity 0-100 (0 = calm default)
+    # User appearance (alpha1168): optional colours/font/size/radius/border laid over a static theme (the "template"). See normalize_appearance.
+    appearance: dict[str, Any] = Field(default_factory=dict)
     # Optional IANA zone used only for display. Empty follows TZ, browser, UTC.
     display_timezone: str = ""
+    # Optional API spend limit per calendar month in USD, display only (header chip turns warn/danger). 0 = none.
+    monthly_cost_limit_usd: float = 0.0
 
 
 class GuardrailConfig(BaseModel):
@@ -328,12 +452,26 @@ class GuardrailConfig(BaseModel):
     allow_recipe_ids: list[str] = Field(default_factory=list)
 
 
+class StandardGuardrailState(BaseModel):
+    """Persisted switches for code-defined, non-bypassable safety rules."""
+
+    enabled: bool = True
+    connection_exceptions: list[str] = Field(default_factory=list)
+
+
+def _default_standard_guardrails() -> dict[str, StandardGuardrailState]:
+    return {"coding_agents_vibelab_only": StandardGuardrailState()}
+
+
 class SecurityConfig(BaseModel):
     enabled: bool = True
     db_path: str = "data/auth/aria_secure.sqlite"
     bootstrap_locked: bool = True
     session_max_age_seconds: int = 60 * 60 * 12
     guardrails: dict[str, GuardrailConfig] = Field(default_factory=dict)
+    standard_guardrails: dict[str, StandardGuardrailState] = Field(
+        default_factory=_default_standard_guardrails
+    )
 
 
 class TokenTrackingConfig(BaseModel):
@@ -375,7 +513,7 @@ class PricingConfig(BaseModel):
 
 
 class APIChannelConfig(BaseModel):
-    enabled: bool = True
+    enabled: bool = False
     auth_token: str = ""
 
 
@@ -410,6 +548,7 @@ class DiscordConnectionConfig(ConnectionMetaConfig):
     alert_skill_errors: bool = False
     alert_connection_changes: bool = False
     alert_system_events: bool = False
+    alert_vibelab_events: bool = False
 
 
 class SFTPConnectionConfig(ConnectionMetaConfig):
@@ -539,6 +678,17 @@ class ConnectionsConfig(BaseModel):
     mqtt: dict[str, MQTTConnectionConfig] = Field(default_factory=dict)
 
 
+class VibeLabConfig(BaseModel):
+    enabled: bool = True
+    default_project_quota_bytes: int = Field(default=1024 * 1024 * 1024, ge=1, le=100 * 1024**3)
+    max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=10 * 1024 * 1024)
+    worktree_retention_days: int = Field(default=7, ge=1, le=365)
+
+
+class ReleaseUpdateConfig(BaseModel):
+    check_interval_seconds: int = Field(default=6 * 60 * 60, ge=1)
+
+
 class MemoryCollectionTypeConfig(BaseModel):
     prefix: str
     weight: float
@@ -598,6 +748,8 @@ class Settings(BaseModel):
     pricing: PricingConfig = Field(default_factory=PricingConfig)
     channels: ChannelsConfig = Field(default_factory=ChannelsConfig)
     connections: ConnectionsConfig = Field(default_factory=ConnectionsConfig)
+    vibelab: VibeLabConfig = Field(default_factory=VibeLabConfig)
+    release_update: ReleaseUpdateConfig = Field(default_factory=ReleaseUpdateConfig)
     mcp_servers: dict[str, MCPServerConfig] = Field(default_factory=dict)
     rss: RSSRuntimeConfig = Field(default_factory=RSSRuntimeConfig)
     ui: UIConfig = Field(default_factory=UIConfig)
@@ -1078,6 +1230,10 @@ def load_settings(config_path: str | Path = "config/config.yaml") -> Settings:
         merged["ui"] = {}
     merged["ui"]["theme"] = normalize_ui_theme(merged["ui"].get("theme"))
     merged["ui"]["background"] = normalize_ui_background(merged["ui"].get("background"))
+    merged["ui"]["scifi_hue"] = normalize_scifi_hue(merged["ui"].get("scifi_hue", SCIFI_DEFAULT_HUE))
+    merged["ui"]["scifi_warm"] = normalize_scifi_warm(merged["ui"].get("scifi_warm"))
+    merged["ui"]["scifi_vivid"] = normalize_scifi_vivid(merged["ui"].get("scifi_vivid"))
+    merged["ui"]["appearance"] = normalize_appearance(merged["ui"].get("appearance"))
     try:
         return Settings.model_validate(merged)
     except ValidationError as exc:

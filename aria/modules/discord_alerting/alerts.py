@@ -17,6 +17,7 @@ ALERT_CATEGORY_FLAGS = {
     "skill_errors": "alert_skill_errors",
     "connection_changes": "alert_connection_changes",
     "system_events": "alert_system_events",
+    "vibelab_events": "alert_vibelab_events",
 }
 
 

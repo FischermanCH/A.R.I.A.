@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
@@ -43,6 +44,7 @@ UpdateHelperStatusFetcher = Callable[..., dict[str, Any]]
 ServiceRestartTrigger = Callable[..., dict[str, Any]]
 ManagedServiceProbe = Callable[..., dict[str, Any]]
 _CONFIG_SURFACE_I18N = I18NStore(Path(__file__).resolve().parents[2] / "i18n")
+_LOGGER = logging.getLogger(__name__)
 
 def _config_surface_text(language: str, key: str, default: str = "", **values: object) -> str:
     template = _CONFIG_SURFACE_I18N.t(language, f"config_surface.{key}", default or key)
@@ -374,8 +376,40 @@ def register_config_surface_routes(app: FastAPI, router: ConfigSurfaceRouter) ->
             extra_context={
                 "ui_audit_rows": rows,
                 "ui_audit_statuses": UI_AUDIT_STATUSES,
+                "viewport_only": False,
             },
         )
+
+    @app.get("/diagnostics/viewport", response_class=HTMLResponse)
+    async def diagnostics_viewport_page(request: Request) -> Response:
+        if not _ui_audit_admin_allowed(request):
+            return JSONResponse({"error": "admin_required"}, status_code=403)
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        return router.render_config_surface(
+            request,
+            template_name="config_admin_ui_audit.html",
+            logical_back_fallback=_config_ui_path("/config/admin/ui-audit"),
+            page_return_to="/diagnostics/viewport",
+            config_nav="admin",
+            page_heading=router.deps.msg(lang, "Viewport-Diagnose", "Viewport diagnostics"),
+            extra_context={"ui_audit_rows": [], "ui_audit_statuses": (), "viewport_only": True},
+        )
+
+    @app.post("/diagnostics/viewport/selection")
+    async def diagnostics_viewport_selection(
+        request: Request,
+        variant: str = Form(""),
+        readout: str = Form(""),
+        csrf_token: str = Form(""),  # noqa: ARG001
+    ) -> JSONResponse:
+        if not _ui_audit_admin_allowed(request):
+            return JSONResponse({"error": "admin_required"}, status_code=403)
+        selected = str(variant or "").strip().upper()
+        if selected not in {"A", "B", "C", "D"}:
+            return JSONResponse({"error": "variant_invalid"}, status_code=422)
+        safe_readout = str(readout or "")[:4000].replace("\r", " ")
+        _LOGGER.info("viewport_variant_selection variant=%s readout=%s", selected, safe_readout)
+        return JSONResponse({"ok": True, "variant": selected})
 
     @app.post("/config/admin/ui-audit/save")
     async def config_admin_ui_audit_save(
@@ -503,11 +537,20 @@ def register_config_surface_routes(app: FastAPI, router: ConfigSurfaceRouter) ->
             page_heading=_config_surface_text(lang, "heading_operations", "Operations & transfer"),
         )
         context["operations_service_restart"] = router.build_operations_service_restart_context(request)
+        context["chat_archive_retention_days"] = int(getattr(router.deps.get_settings().agentic_loop, "chat_archive_retention_days", 90))
         return router.deps.templates.TemplateResponse(
             request=request,
             name=_ops_config_template("config_operations.html"),
             context=context,
         )
+
+    @app.post("/config/operations/chat-retention")
+    async def config_operations_chat_retention(request: Request, days: int = Form(90), csrf_token: str = Form("")) -> RedirectResponse:  # noqa: ARG001
+        if not bool(getattr(request.state, "can_access_advanced_config", False)):
+            return RedirectResponse(url=_ops_config_query("/config/operations", error="no_admin"), status_code=303)
+        raw = router.deps.read_raw_config(); raw.setdefault("agentic_loop", {})["chat_archive_retention_days"] = max(1, min(3650, int(days)))
+        router.deps.write_raw_config(raw); router.deps.reload_runtime()
+        return RedirectResponse(url=_ops_config_query("/config/operations", saved="1"), status_code=303)
 
     @app.post("/config/operations/service-restart")
     async def config_operations_service_restart(

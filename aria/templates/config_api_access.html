@@ -1,0 +1,35 @@
+{% extends "page_types/settings_page.html" %}
+{% block page_body %}
+<main class="config-layout config-domain-layout config-domain-surface-layout config-api-layout">
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
+
+  {% set api = api_access %}
+  <section class="config-card floating-card config-domain-section api-access-card" data-api-access>
+    <h2>{{ tr(request, 'config_security.api_title', 'API-Zugang') }}</h2>
+    <p>{{ tr(request, 'config_security.api_intro', 'Programme und Skripte sprechen ARIA über /v1/chat/completions an. Dafür brauchen sie ein Token im Header «Authorization: Bearer …».') }}</p>
+    {% if not api.enabled %}
+    <p>{{ tr(request, 'config_security.api_off', 'Der API-Kanal ist abgeschaltet (channels.api.enabled in config.yaml).') }}</p>
+    {% else %}
+      {% if api.token %}
+      <div class="alert ok" data-api-token-once>
+        <strong>{{ tr(request, 'config_security.api_token_once', 'Dein neues Token – wird nur jetzt angezeigt. Kopiere es jetzt.') }}</strong>
+        <p><code data-api-token-value>{{ api.token }}</code> <button type="button" class="ui-secondary-action" data-copy-text="{{ api.token|e }}">{{ tr(request, 'common.copy', 'Kopieren') }}</button></p>
+      </div>
+      {% elif api.source == 'config' %}
+      <p>{{ tr(request, 'config_security.api_from_config', 'Das Token kommt aus der Umgebung oder config.yaml und wird hier nicht angezeigt.') }}</p>
+      {% elif api.source == 'store' %}
+      <p>{{ tr(request, 'config_security.api_token_set', 'Ein Token ist gesetzt und wird aus Sicherheitsgründen nicht mehr angezeigt.') }}{% if api.created %} {{ tr(request, 'config_security.api_created', 'Erstellt:') }} {{ api.created }}.{% endif %}{% if api.last_used %} {{ tr(request, 'config_security.api_last_used', 'Zuletzt benutzt:') }} {{ api.last_used }}.{% else %} {{ tr(request, 'config_security.api_never_used', 'Noch nie benutzt.') }}{% endif %}</p>
+      {% else %}
+      <p>{{ tr(request, 'config_security.api_no_token', 'Es gibt noch kein Token. Der Kanal antwortet mit 503, bis eines erstellt ist.') }}</p>
+      {% endif %}
+      {% if api.can_regenerate %}
+      <form method="post" action="{{ module_route_path('config_ui', '/config/security/api-token/regenerate') }}" onsubmit="return confirm({{ tr(request, 'config_security.api_regenerate_confirm', 'Das alte Token funktioniert danach nicht mehr. Neues Token erstellen?')|tojson|forceescape }})">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <button type="submit" class="ui-secondary-action">{{ tr(request, 'config_security.api_regenerate', 'Neues Token erstellen') }}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

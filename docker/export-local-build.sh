@@ -9,8 +9,8 @@ SAMPLES_DIR="${SAMPLES_DIR:-$REPO_ROOT/samples}"
 DOCKER_HELPER_DIR="${DOCKER_HELPER_DIR:-$REPO_ROOT/docker}"
 ARTIFACT_DIR="${ARTIFACT_DIR:-}"
 IMAGE_REF="${IMAGE_REF:-}"
-KEEP_TARS="${KEEP_TARS:-7}"
-PROTECTED_PUBLIC_TAR_NAMES="${PROTECTED_PUBLIC_TAR_NAMES:-aria-alpha604-local.tar aria-alpha982-local.tar aria-alpha983-local.tar}"
+KEEP_TARS="${KEEP_TARS:-5}"
+PROTECTED_PUBLIC_TAR_NAMES="${PROTECTED_PUBLIC_TAR_NAMES:-aria-alpha604-local.tar aria-alpha982-local.tar aria-alpha983-local.tar aria-alpha1007-local.tar aria-alpha1014-local.tar}"
 
 log() {
   printf '[aria-export] %s\n' "$*"

@@ -332,17 +332,37 @@ class StatsResourceSnapshot:
 
     @staticmethod
     def _size(path: Path) -> int:
+        """Actually allocated filesystem bytes (st_blocks), not sparse reservation."""
         if path.is_file():
             try:
-                return path.stat().st_size
+                return int(getattr(path.stat(), "st_blocks", 0) or 0) * 512
             except OSError:
                 return 0
         total = 0
         try:
             for child in path.rglob("*"):
-                if child.is_file():
+                if child.is_file() and not child.is_symlink():
                     try:
-                        total += child.stat().st_size
+                        total += int(getattr(child.stat(), "st_blocks", 0) or 0) * 512
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+        return total
+
+    @staticmethod
+    def _logical_size(path: Path) -> int:
+        if path.is_file():
+            try:
+                return int(path.stat().st_size)
+            except OSError:
+                return 0
+        total = 0
+        try:
+            for child in path.rglob("*"):
+                if child.is_file() and not child.is_symlink():
+                    try:
+                        total += int(child.stat().st_size)
                     except OSError:
                         pass
         except OSError:
@@ -385,21 +405,47 @@ class StatsResourceSnapshot:
             else self.project_root / "data" / "qdrant"
         )
         collections_root = qdrant / "collections"
+        document_chunk_paths = [
+            path for path in collections_root.glob("aria_docs*") if path.is_dir()
+        ] if collections_root.exists() else []
+        document_admin_paths = [
+            path for path in collections_root.glob("aria_doc_*")
+            if path.is_dir() and not path.name.startswith("aria_docs")
+        ] if collections_root.exists() else []
         document_bytes = sum(
             self._size(path)
-            for path in collections_root.glob("aria_doc*")
-            if path.is_dir()
-        ) if collections_root.exists() else 0
+            for path in (*document_chunk_paths, *document_admin_paths)
+        )
+        document_logical_bytes = sum(
+            self._logical_size(path)
+            for path in (*document_chunk_paths, *document_admin_paths)
+        )
+        document_admin_bytes = sum(self._size(path) for path in document_admin_paths)
+        document_admin_logical_bytes = sum(self._logical_size(path) for path in document_admin_paths)
+        document_sources_root = self.project_root / "data" / "modules" / "document_memory" / "sources"
+        document_source_bytes = self._size(document_sources_root)
+        qdrant_snapshots = qdrant / "snapshots"
         rss, total_ram = self._ram()
+        snapshots_allocated = self._size(qdrant_snapshots)
+        snapshots_logical = self._logical_size(qdrant_snapshots)
+        qdrant_total_allocated = self._size(qdrant)
+        qdrant_total_logical = self._logical_size(qdrant)
         raw = {
             "rss": rss,
             "rss_percent": (rss / total_ram * 100) if total_ram else 0.0,
-            "qdrant": self._size(qdrant),
+            "qdrant": max(0, qdrant_total_allocated - snapshots_allocated),
+            "qdrant_logical": max(0, qdrant_total_logical - snapshots_logical),
+            "qdrant_snapshots": snapshots_allocated,
+            "qdrant_snapshots_logical": snapshots_logical,
             "qdrant_collections": sum(1 for path in collections_root.glob("*") if path.is_dir()) if collections_root.exists() else 0,
             "journal": self._size(runtime / "activity_journal.sqlite3"),
             "jobs": self._size(runtime / "agent_jobs.sqlite3"),
             "traces": self._size(traces),
             "documents": document_bytes,
+            "documents_logical": document_logical_bytes,
+            "document_admin": document_admin_bytes,
+            "document_admin_logical": document_admin_logical_bytes,
+            "document_sources": document_source_bytes,
             "captured_at": current,
             "cached": False,
         }
@@ -409,8 +455,9 @@ class StatsResourceSnapshot:
             history = history if isinstance(history, list) else []
         except (OSError, ValueError, json.JSONDecodeError):
             history = []
+        history = [row for row in history if isinstance(row, dict) and row.get("measurement") == "allocated_blocks_v1"]
         day = datetime.fromtimestamp(current, tz=timezone.utc).date().isoformat()
-        point = {"day": day, **{name: raw[name] for name in ("qdrant", "journal", "jobs", "traces", "documents")}}
+        point = {"day": day, "measurement": "allocated_blocks_v1", **{name: raw[name] for name in ("qdrant", "journal", "jobs", "traces", "documents", "document_sources")}}
         history = [row for row in history if isinstance(row, dict) and str(row.get("day")) != day][-34:] + [point]
         try:
             history_path.parent.mkdir(parents=True, exist_ok=True)
@@ -423,16 +470,28 @@ class StatsResourceSnapshot:
         distinct_days = {str(row.get("day", "")) for row in history if isinstance(row, dict)}
         growth_ready = len(distinct_days) >= 2
         rows = []
-        for name in ("journal", "jobs", "traces", "documents"):
+        for name in ("journal", "jobs", "traces", "documents", "document_sources"):
             rows.append({"name": name, "bytes": raw[name], "size": format_bytes(raw[name], language), "growth": format_bytes(max(0, raw[name] - int(oldest.get(name, raw[name]) or 0)), language)})
         result = {
             **raw,
             "rss_label": format_bytes(rss, language),
             "rss_percent_label": format_percent(raw["rss_percent"], language),
             "qdrant_label": format_bytes(raw["qdrant"], language),
+            "qdrant_logical_label": format_bytes(raw["qdrant_logical"], language),
+            "qdrant_snapshots_label": format_bytes(raw["qdrant_snapshots"], language),
+            "qdrant_snapshots_logical_label": format_bytes(raw["qdrant_snapshots_logical"], language),
+            "documents_label": format_bytes(raw["documents"], language),
+            "documents_logical_label": format_bytes(raw["documents_logical"], language),
+            "document_admin_label": format_bytes(raw["document_admin"], language),
+            "document_admin_logical_label": format_bytes(raw["document_admin_logical"], language),
+            "document_sources_label": format_bytes(raw["document_sources"], language),
             "rows": rows,
             "growth_ready": growth_ready,
-            "growth_since": str(oldest.get("day", day) or day),
+            "growth_since": (
+                datetime.strptime(str(oldest.get("day", day) or day), "%Y-%m-%d").strftime("%d.%m.%Y")
+                if language == "de" else
+                datetime.strptime(str(oldest.get("day", day) or day), "%Y-%m-%d").strftime("%b %d, %Y")
+            ),
         }
         _RESOURCE_CACHE[key] = (current, dict(result))
         return result

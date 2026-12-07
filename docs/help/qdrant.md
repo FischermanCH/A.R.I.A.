@@ -1,6 +1,6 @@
 # Qdrant in ARIA
 
-Stand: 2026-06-09
+Stand: 2026-11-17
 
 Qdrant ist ARIAs separater Vector Store. Er bleibt bewusst ein eigener Service im Stack, damit Memory, Dokument-RAG und Routing-Indizes nicht im App-Container verschwinden.
 
@@ -22,13 +22,13 @@ Qdrant ist ARIAs separater Vector Store. Er bleibt bewusst ein eigener Service i
 
 ## Routing und Agentic Intelligence
 
-Qdrant ist nicht nur Memory. ARIA nutzt semantische Kandidaten auch für Connection-Routing. Wenn deterministische Treffer unsicher sind, kann ARIA Kandidaten aus Qdrant und LLM-Kontext kombinieren.
+Qdrant ist nicht nur Memory. Es hält auch Routing-Indizes (Verbindungs- und Aktionskatalog); sie werden beim Start aufgebaut und unter `/stats` angezeigt.
 
 Wichtig: Qdrant entscheidet nicht allein. Policy, Guardrails und Runtime bleiben getrennte Schichten.
 
-## Qdrant Brain in der Memory Map
+## Gedächtnis-Browser (Graph)
 
-`/memories` integriert eine visuelle Qdrant-Brain-Ansicht. ARIA liest dafür read-only eine begrenzte Stichprobe aus Nutzer-Memory und Dokument-Collections, berechnet semantische Kanten serverseitig und rendert daraus einen zoombaren Graphen.
+`/memories` zeigt eine visuelle Graph-Ansicht der Qdrant-Daten. ARIA liest dafür read-only eine begrenzte Stichprobe aus Nutzer-Memory und Dokument-Collections, berechnet semantische Kanten serverseitig und rendert daraus einen zoombaren Graphen.
 
 Die Ansicht ist für Beobachtung und Debugging gedacht:
 
@@ -38,11 +38,15 @@ Die Ansicht ist für Beobachtung und Debugging gedacht:
 - sie ist bewusst limitiert, damit grosse Qdrant-Instanzen die UI nicht blockieren
 - auf Touch-Geräten startet sie im Browse-Modus: normales Scrollen und Tippen bleibt frei; `Graph bewegen` aktiviert gezielt Graph-Pan und Node-Drag
 
+## Einrichtung und Überwachung
+
+Die Qdrant-Verbindung (URL, API-Schlüssel, Collection) und der automatische Reindex-Zeitplan stehen unter Memory-Wartung → «Index und Setup» (`/memories/config`, nur Admin). Unter «Dokumente verwalten» siehst du den tatsächlich belegten gegenüber dem reservierten Speicher.
+
 ## Alltagchecks
 
 Wenn Memory, RAG oder Routing schwach wirken:
 
-- `/stats` Preflight prüfen
+- `/stats` Starttest prüfen
 - `/memories` öffnen
 - Embedding-Modell und Fingerprint prüfen
 - den Routing-Index-Status unter `/stats` prüfen

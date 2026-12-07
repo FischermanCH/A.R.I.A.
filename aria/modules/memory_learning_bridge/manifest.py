@@ -21,13 +21,13 @@ MODULE_MANIFEST: dict[str, Any] = {
         "tests/test_module_registry.py",
     ],
     "depends_on": [
+        "document_memory",
         "system_diagnostics",
         "qdrant_gateway",
         "skill_contracts",
     ],
     "external_boundaries": [],
     "explicitly_excluded": [
-        "memory_or_qdrant_read_write",
         "legacy_learning_behavior",
         "runtime_or_pipeline_wiring_changes",
     ],

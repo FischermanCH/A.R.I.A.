@@ -1,0 +1,109 @@
+{% extends "page_types/overview_page.html" %}
+{% from "_icons.html" import icon %}
+
+{% block page_header %}
+<main class="config-layout memory-domain-shell document-management-page">
+  {% set nav_section_id = 'memory' %}{% include "_section_tab_bar.html" %}
+  <section class="floating-card config-domain-section">
+    <div class="page-title-row"><span>{{ icon('document', 'page-title-icon') }}</span><h1>{{ tr(request, 'document_management.title', 'Dokumente verwalten') }}</h1></div>
+    <p class="ui-page-purpose">{{ tr(request, 'document_management.purpose', 'Dokumente, Quellen und Sammlungen vollständig und nachvollziehbar verwalten.') }}</p>
+    {% if info_message %}<div class="alert ok">{{ info_message }}</div>{% endif %}
+    {% if error_message %}<div class="alert err">{{ error_message }}</div>{% endif %}
+  </section>
+{% endblock %}
+
+{% block page_body %}
+  {% if document_inventory.incomplete_operations %}
+  <section class="floating-card config-domain-section" data-document-incomplete-operations>
+    <div class="page-title-row"><h2>{{ tr(request, 'document_management.incomplete_title', 'Unvollständige Vorgänge') }}</h2><span class="meta-badge is-danger">{{ document_inventory.incomplete_operations|length }}</span></div>
+    <p>{{ tr(request, 'document_management.incomplete_hint', 'Der Vorgang kann erneut ausgeführt werden und setzt am letzten bestätigten Schritt fort.') }}</p>
+  </section>
+  {% endif %}
+
+  <div class="document-management-inventory" data-document-inventory-expected="{{ document_inventory.document_count }}">
+  {% for collection in document_inventory.collections %}
+    <details class="document-management-collection floating-card config-domain-section" data-document-collection="{{ collection.name|e }}">
+      <summary class="document-collection-summary">
+        <span class="status-lamp {% if collection.consistent %}is-ok{% else %}is-error{% endif %}" aria-hidden="true"></span>
+        <span class="document-collection-summary__text"><strong>{{ collection.display_name }}</strong><small>{{ collection.documents|length }} {{ tr(request, 'document_management.documents', 'Dokumente') }} · {{ collection.chunks }} {{ tr(request, 'document_management.chunks', 'Chunks') }} · {{ tr(request, 'document_management.allocated_short', 'belegt') }} {{ collection.allocated_label }}</small></span>
+      </summary>
+      <div class="document-collection-body">
+        <div class="document-source-setting">
+          <span><strong>{{ tr(request, 'document_management.source_retention', 'Quell-Aufbewahrung') }}</strong> · {{ collection.source_mode_label }}</span>
+          <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/source-mode') }}" class="config-actions-row">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="collection" value="{{ collection.name|e }}">
+            <label class="sr-only" for="source-mode-{{ loop.index }}">{{ tr(request, 'document_management.source_retention', 'Quell-Aufbewahrung') }}</label>
+            <select id="source-mode-{{ loop.index }}" name="source_mode"><option value="off"{% if collection.source_mode == 'off' %} selected{% endif %}>{{ tr(request, 'document_management.source_mode_off', 'Aus') }}</option><option value="extracted_text"{% if collection.source_mode == 'extracted_text' %} selected{% endif %}>{{ tr(request, 'document_management.source_mode_text', 'Extrahierter Text') }}</option><option value="original"{% if collection.source_mode == 'original' %} selected{% endif %}>{{ tr(request, 'document_management.source_mode_original', 'Originaldatei') }}</option></select>
+            <button type="submit" class="ui-secondary-action">{{ tr(request, 'common.save', 'Speichern') }}</button>
+          </form>
+          <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/display-name') }}" class="config-actions-row">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="collection" value="{{ collection.name|e }}">
+            <label><span>{{ tr(request, 'document_management.display_name', 'Anzeigename') }}</span><input name="display_name" maxlength="120" required value="{{ collection.display_name|e }}"></label>
+            <button type="submit" class="ui-secondary-action">{{ tr(request, 'common.save', 'Speichern') }}</button>
+          </form>
+        </div>
+        <div class="document-table-wrap">
+          <table class="document-management-table">
+            <thead><tr><th>{{ tr(request, 'document_management.document', 'Dokument') }}</th><th>{{ tr(request, 'document_management.chunks', 'Chunks') }}</th><th>{{ tr(request, 'document_management.uploaded', 'Hochgeladen') }}</th><th><span class="sr-only">{{ tr(request, 'common.actions', 'Aktionen') }}</span></th></tr></thead>
+            <tbody>
+            {% for document in collection.documents %}
+              {% set confirm_id = 'document-delete-' ~ loop.index0 ~ '-' ~ collection.name|replace('_','-') %}
+              <tr data-ui-user-content><td><strong>{{ document.document_name or document.document_id }}</strong>{% if document.status == 'needs_reupload' %}<small class="document-source-warning">{{ tr(request, 'document_management.reupload_required', 'Neu hochladen nötig') }}</small>{% endif %}</td><td>{{ document.chunk_count }}</td><td>{{ document.uploaded_display or '—' }}</td><td><button type="button" class="ui-tertiary-action ui-danger-action" data-document-delete-toggle aria-expanded="false" aria-controls="{{ confirm_id }}">{{ tr(request, 'common.delete', 'Löschen') }}</button></td></tr>
+              <tr id="{{ confirm_id }}" data-document-delete-confirm hidden><td colspan="4">
+                <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/delete') }}" class="document-inline-confirm">
+                  <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="collection" value="{{ collection.name|e }}"><input type="hidden" name="document_id" value="{{ document.document_id|e }}"><input type="hidden" name="document_name" value="{{ document.document_name|e }}">
+                  <label><span>{{ tr(request, 'document_management.confirm_document', 'Zum Löschen den Dokumentnamen {name} eingeben')|replace('{name}', document.document_name or document.document_id) }}</span><input name="confirm_name" type="text" required autocomplete="off" placeholder="{{ (document.document_name or document.document_id)|e }}"></label>
+                  <small>{{ tr(request, 'document_management.delete_copy_notice', 'ARIA-Snapshots: {count}. Sie bleiben ohne separate Extra-Bestätigung erhalten; externe Backups bleiben ebenfalls bestehen.')|replace('{count}', collection.managed_snapshots|length|string) }}</small>
+                  <button type="submit" class="ui-secondary-action ui-danger-action">{{ tr(request, 'document_management.delete_final', 'Endgültig löschen') }}</button>
+                </form>
+              </td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="document-collection-actions">
+          <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/reindex/preview') }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="collection" value="{{ collection.name|e }}"><button type="submit" class="ui-secondary-action">{{ tr(request, 'document_management.reindex_collection', 'Sammlung neu einbetten') }}</button></form>
+          <details class="document-collection-delete"><summary>{{ tr(request, 'document_management.delete_collection_named', 'Sammlung löschen …') }}</summary><div>
+            <p>{{ tr(request, 'document_management.delete_collection_hint', 'Entfernt Dokumente, Quellen und zugehörige Katalogspuren. Externe Backups bleiben bestehen.') }}</p>
+            <p>{{ tr(request, 'document_management.delete_copy_notice', 'ARIA-Snapshots: {count}. Sie bleiben ohne separate Extra-Bestätigung erhalten; externe Backups bleiben ebenfalls bestehen.')|replace('{count}', collection.managed_snapshots|length|string) }}</p>
+            <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/delete-collection') }}" class="document-inline-confirm"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="collection" value="{{ collection.name|e }}"><label><span>{{ tr(request, 'document_management.confirm_collection', 'Zur Bestätigung den Sammlungsnamen eingeben') }}</span><input name="confirm_collection" type="text" autocomplete="off" required pattern="{{ collection.name|e }}"></label><button type="submit" class="ui-secondary-action ui-danger-action">{{ tr(request, 'document_management.delete_final', 'Endgültig löschen') }}</button></form>
+          </div></details>
+        </div>
+      </div>
+    </details>
+  {% else %}
+    <section class="floating-card config-domain-section ui-info-panel"><p>{{ tr(request, 'document_management.empty', 'Noch keine importierten Dokumente gefunden.') }}</p><a class="ui-secondary-action" href="{{ module_route_path('memory_admin_ui', '/memories/import') }}">{{ tr(request, 'document_management.import', 'Dokument importieren') }}</a></section>
+  {% endfor %}
+  </div>
+
+  <section class="floating-card config-domain-section document-consistency-line" data-document-consistency>
+    <span class="status-lamp {% if orphan_scan.finding_count %}is-error{% else %}is-ok{% endif %}" aria-hidden="true"></span>
+    <div><strong>{{ tr(request, 'document_management.consistency', 'Konsistenz') }}</strong><p>{% if orphan_scan.finding_count %}{{ tr(request, 'document_management.consistency_findings', '{count} verwaiste Spuren gefunden')|replace('{count}', orphan_scan.finding_count|string) }}{% else %}{{ tr(request, 'document_management.consistency_ok', 'Keine verwaisten Spuren gefunden') }}{% endif %} · {{ document_inventory.checked_display }}</p></div>
+    <a class="ui-secondary-action" href="{{ module_route_path('memory_admin_ui', '/memories/documents') }}">{{ tr(request, 'document_management.recheck', 'Erneut prüfen') }}</a>
+  </section>
+
+  <section class="floating-card config-domain-section document-reindex-action"><h2>{{ tr(request, 'document_management.reindex_title', 'Dokumente neu einbetten') }}</h2><p>{{ tr(request, 'document_management.reindex_hint', 'Prüft zuerst Quellenabdeckung, Speicher und geschätzte Kosten. Änderungen starten erst nach Bestätigung.') }}</p><form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/reindex/preview') }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><button type="submit" class="ui-primary-action">{{ tr(request, 'document_management.reindex_all', 'Alle Dokumente prüfen') }}</button></form></section>
+
+  {% if reindex_preview %}<section class="floating-card config-domain-section ui-action-card" id="document-reindex-preview"><h2>{{ tr(request, 'document_management.reindex_preview', 'Vorschau') }}</h2><p>{{ reindex_preview.source_documents }} / {{ reindex_preview.document_count }} {{ tr(request, 'document_management.sources_available', 'Dokumentquellen verfügbar') }} · {{ reindex_preview.chunk_count }} {{ tr(request, 'document_management.chunks', 'Chunks') }} · {{ reindex_preview.estimated_tokens }} {{ tr(request, 'document_management.tokens_estimated', 'geschätzte Tokens') }}</p><p>{{ tr(request, 'document_management.target_model', 'Zielmodell') }}: {{ reindex_preview.target_model }} · {{ tr(request, 'document_management.target_dimension', 'Dimension') }}: {{ reindex_preview.dimension_display }} · {{ tr(request, 'document_management.free_space', 'Freier Speicher') }}: {{ reindex_preview.free_display }} · {{ tr(request, 'document_management.cost', 'Kosten') }}: {{ reindex_preview.cost_display }}</p>{% if reindex_preview.missing_source_documents %}<p class="alert warn">{{ tr(request, 'document_management.reupload_required', 'Neu hochladen nötig') }}: {{ reindex_preview.missing_source_documents|join(', ') }}</p>{% endif %}<form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/reindex/confirm') }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="token" value="{{ reindex_preview.token|e }}"><button type="submit" class="ui-primary-action">{{ tr(request, 'document_management.reindex_confirm', 'Neu-Einbettung bestätigen') }}</button></form></section>{% endif %}
+
+  <details class="floating-card config-domain-section ui-info-panel" data-ui-pattern="info" data-document-technical><summary>{{ tr(request, 'document_management.technical', 'Technik') }}</summary><div class="ui-info-panel__content" data-ui-technical-content><dl class="detail-list"><dt>{{ tr(request, 'document_management.admin_data', 'Gemeinsame Verwaltungsdaten') }}</dt><dd>{{ document_inventory.shared_management.allocated_label }} · {{ tr(request, 'document_management.reserved_short', 'reserviert') }} {{ document_inventory.shared_management.logical_label }}</dd><dt>{{ tr(request, 'document_management.source_storage', 'Dokumentquellen') }}</dt><dd>{{ document_inventory.source_label }}</dd>{% for collection in document_inventory.collections %}<dt>{{ collection.display_name }}</dt><dd><span>{{ collection.name }}</span> · {{ collection.physical_collections|join(', ') }}{% if collection.fingerprints %} · {{ collection.fingerprints|join(', ') }}{% endif %}</dd>{% endfor %}</dl></div></details>
+
+  {% if cleanup_preview %}<section class="floating-card config-domain-section ui-action-card" id="document-cleanup-second-preview"><h2>{{ tr(request, 'document_management.second_preview_title', 'Zweite Vorschau vor dem Aufräumen') }}</h2><form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/orphans/cleanup') }}" class="editor-form"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><input type="hidden" name="preview_token" value="{{ cleanup_preview.preview_token }}">{% for action in cleanup_preview.actions %}<input type="hidden" name="actions" value="{{ action|e }}">{% endfor %}<button type="submit" class="ui-primary-action">{{ tr(request, 'document_management.cleanup_previewed', 'Vorschau bestätigen und aufräumen') }}</button></form></section>{% endif %}
+{% endblock %}
+
+{% block page_danger %}
+  {% if orphan_scan.finding_count %}<details class="ui-danger-zone"><summary><strong>{{ tr(request, 'document_management.risky_cleanup', 'Verwaiste Daten aufräumen') }}</strong> <span>{{ tr(request, 'document_management.risky_cleanup_hint', 'Jede riskante Datenklasse braucht eine eigene Bestätigung.') }}</span></summary><div class="ui-danger-zone__body">{% if orphan_scan.groups.empty_collections %}<div data-ui-technical-content><strong>{{ tr(request, 'document_management.orphan_empty_collections', 'Leere Collections') }}</strong><ul>{% for finding in orphan_scan.groups.empty_collections %}<li><code>{{ finding.collection }}</code> · {{ finding.allocated_label }}</li>{% endfor %}</ul></div>{% endif %}<form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/orphans/preview') }}" class="editor-form"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token or '' }}"><label class="checkbox-row"><input type="checkbox" name="actions" value="rebuild_meta"> {{ tr(request, 'document_management.rebuild_meta', 'Metadaten neu aufbauen') }}</label><label class="checkbox-row"><input type="checkbox" name="actions" value="reconstruct_guides"> {{ tr(request, 'document_management.reconstruct_guides', 'Guides markiert rekonstruieren') }}</label><label class="checkbox-row"><input type="checkbox" name="actions" value="delete_empty"> {{ tr(request, 'document_management.delete_empty', 'Leere Collections entfernen') }}</label>{% if orphan_scan.groups.snapshots %}<label class="checkbox-row"><input type="checkbox" name="actions" value="delete_snapshots"> {{ tr(request, 'document_management.delete_snapshots', 'ARIA-Snapshots nach Extra-Bestätigung löschen') }}</label>{% endif %}<button type="submit" class="danger-btn ui-danger-action">{{ tr(request, 'document_management.risky_cleanup_preview', 'Aufräumen prüfen') }}</button></form></div></details>{% endif %}
+</main>
+<script>
+  document.querySelectorAll('[data-document-delete-toggle]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const row = document.getElementById(button.getAttribute('aria-controls'));
+      if (!row) return;
+      const open = row.hidden;
+      row.hidden = !open;
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { const input = row.querySelector('input[name="confirm_name"]'); if (input) input.focus(); }
+    });
+  });
+</script>
+{% endblock %}

@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aria-agent"
-version = "0.1.0-alpha1007"
+version = "0.1.0-alpha1184"
 description = "ARIA - Adaptive Reasoning & Intelligence Agent"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.34",
+    "websockets>=15.0",
     "markdown>=3.7",
     "qdrant-client>=1.12",
     "numpy<2",

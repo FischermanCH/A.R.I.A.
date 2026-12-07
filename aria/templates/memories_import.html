@@ -3,7 +3,7 @@
 {% block page_body %}
 {% set memory_upload_path = module_route_path('memory_admin_ui', '/memories/upload') %}
 <main class="config-layout memory-import-layout memory-domain-shell">
-  {% include "_memories_nav.html" %}
+  {% set nav_section_id = 'memory' %}{% include "_section_tab_bar.html" %}
   {% if error_message %}
   <section class="floating-card">
     <div class="alert err">{{ error_message }}</div>

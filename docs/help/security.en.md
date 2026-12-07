@@ -1,6 +1,6 @@
 # ARIA Help: Security, Secrets, and Guardrails
 
-Updated: 2026-05-12
+Updated: 2026-11-17
 
 ## Purpose
 
@@ -44,7 +44,8 @@ This copies secrets from `config/config.yaml` into the secure DB, clears YAML fi
 - user names are case-sensitive
 - disabled or removed users lose their session immediately
 - the first bootstrap user becomes admin while bootstrap is not locked
-- admin mode and role are separate: only admins can use admin features at all
+- sessions expire after 12 hours by default (`security.session_max_age_seconds`)
+- role and **Extended view** are separate: settings are admin-only (normal users reach only persona, appearance and language). Technical areas (for example LLM, connections, security, backup, logs) and changing prices or recipes additionally require Extended view (account menu)
 
 ## CSRF and browser protection
 
@@ -77,6 +78,14 @@ Examples:
 - service restarts: blocked by default or require explicit admin policy
 - Discord/Webhook sends: ask for confirmation
 
+## API endpoint
+
+The OpenAI-compatible endpoint `/v1/chat/completions` is exempt from login and CSRF and is protected by a bearer token. ARIA creates this token itself on first start and shows it **once** under *Settings → Security & access → API access* (its own page); afterwards only a hash is kept. There you can create a new token (the old one stops working at once). A token from `ARIA_API_AUTH_TOKEN` or `channels.api.auth_token` takes precedence. Without a token the endpoint answers 503; it is never open. New installations have the endpoint **off**; if you need it, set `channels.api.enabled: true` in `config.yaml`. Existing installations keep their own setting (their token is protected automatically as well).
+
+## Standard guardrails
+
+Under Settings → Security there are **Standard guardrails**: safety rules that cannot be bypassed and apply before confirmations and recipes. The rule "Coding agents only in Vibe:Lab" is active by default. Weakening it needs a typed confirmation and is logged in the activity journal. Approval cards of coding agents expire after 15 minutes.
+
 ## One-click confirmation
 
 When ARIA should not execute an action directly, chat shows a button such as **Run action**. This replaces fragile manual token copying for normal use. The older confirmation-code path can remain as a fallback, but should not be the preferred UX.
@@ -92,6 +101,12 @@ ARIA is intended for controlled environments:
 - updates through managed helper or deliberate host commands
 
 Direct public internet exposure without additional protection is not recommended for the alpha.
+
+## Backups and diagnostic traces
+
+Configuration backups contain neither secrets nor password hashes by default. A credentials bundle must be enabled explicitly and is encrypted with a passphrase. The manifest lists what is and is not included.
+
+Native diagnostic traces use the detail level **minimal** by default and are cleaned up after seven days or when the size limit (50 MiB) is reached. The **full** mode may contain redacted prompts, answers and tool output and is therefore clearly flagged in the UI.
 
 ## Troubleshooting
 

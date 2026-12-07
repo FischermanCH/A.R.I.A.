@@ -1,6 +1,6 @@
 # Releases and Upgrades
 
-Current public alpha: `0.1.0-alpha604`.
+Current public alpha: `0.1.0-alpha1007`. If you are coming from `0.1.0-alpha604`, create a backup under `/config/backup` and read the upgrade notes in `CHANGELOG.md` before switching the image.
 
 ARIA has three update stories. Keep them separate.
 
@@ -20,7 +20,7 @@ cd /opt/aria/aria
 Normal `aria-stack.sh update` recreates only `aria`. Qdrant and all volumes remain untouched.
 After ARIA is healthy again, managed/internal helpers remove dangling Docker image layers and unused old ARIA Docker images. They do not prune containers, volumes, sidecars, or tagged non-ARIA images.
 
-ARIA can show a third-party sidecar inventory on `/stats#runtime-health` when Docker container metadata is available to the runtime. If the runtime cannot see Docker, that is informational; normal updates still leave sidecars unchanged.
+ARIA can show a third-party sidecar inventory on `/stats` in the "Runtime & services" check block when Docker container metadata is available to the runtime. If the runtime cannot see Docker, that is informational; normal updates still leave sidecars unchanged.
 
 If a release changes the stack layout itself, use:
 
@@ -32,12 +32,12 @@ Use `update-all` or `repair` only when release notes or recovery guidance explic
 
 After a deliberate sidecar/full-stack update, verify:
 
-1. `/health` and `/stats#runtime-health`
+1. `/health` and the "Runtime & services" check block on `/stats`
 2. `Memory / Qdrant` plus one memory-backed chat or notes lookup
 3. provider/web-tooling readiness if web answers are enabled
 4. `/updates`, so the controlled update path is still reachable
 
-Managed installs can also expose the browser update page under `/updates`.
+The page `/updates` (menu Help → Updates) shows the installed version, the latest public version and the release notes on every installation. On managed installs with an active `aria-updater` helper, an admin can start the controlled update there with "Start update"; the helper status, the current step and the "Update log" appear on the same page, and the page reconnects automatically after the restart. An admin can alternatively ask for the update in chat; it is confirmed before it starts. Free-form Docker or Portainer setups stay manual.
 
 ## 2. Manual public Docker Compose installs
 
@@ -88,7 +88,7 @@ Safety behavior:
 
 - `aria --version`
 - `aria version-check`
-- `/stats` preflight
+- `/stats` startup check ("Startup checks" block)
 - `/updates` helper status on managed installs
 - browser hard reload after large UI/CSS updates
 

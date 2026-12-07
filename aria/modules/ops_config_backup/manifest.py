@@ -7,6 +7,7 @@ from typing import Any
 
 MODULE_MANIFEST: dict[str, Any] = {
     "id": "ops_config_backup",
+    "settings_navigation": [{"group": "operations", "order": 50, "items": ["admin.logs", "admin.operations"], "item_order": {"admin.logs": 10, "admin.operations": 40}}],
     "name": "Ops Config Backup",
     "status": "implementation_owner_active",
     "lifecycle": "bootstrap_static",

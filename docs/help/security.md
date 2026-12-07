@@ -1,6 +1,6 @@
 # ARIA-Hilfe: Sicherheit, Zugangsdaten und Schutzregeln
 
-Stand: 2026-05-12
+Stand: 2026-11-17
 
 ## Zweck
 
@@ -44,7 +44,8 @@ Dabei werden Secrets aus `config/config.yaml` in die Secure-DB übernommen, YAML
 - Benutzernamen sind case-sensitive
 - deaktivierte oder entfernte User verlieren ihre Session sofort
 - der erste Bootstrap-User wird Admin, solange Bootstrap nicht gesperrt ist
-- Admin-Modus und Rolle sind getrennt: nur Admins können Admin-Funktionen überhaupt nutzen
+- Sitzungen laufen standardmässig nach 12 Stunden ab (`security.session_max_age_seconds`)
+- Rolle und **Erweiterte Ansicht** sind getrennt: Einstellungen sind nur für Admins, normale Benutzer erreichen nur Persona, Erscheinungsbild und Sprache. Technische Bereiche (zum Beispiel LLM, Verbindungen, Sicherheit, Backup, Logs) und das Ändern von Preisen oder Rezepten brauchen zusätzlich die Erweiterte Ansicht (Kontomenü)
 
 ## CSRF und Browser-Schutz
 
@@ -74,8 +75,16 @@ Mögliche Policy-Ergebnisse:
 Beispiele:
 
 - Read-only SSH wie `df -h` oder Healthchecks: kann erlaubt sein
-- Service-Restarts: standardmäßig blocken oder explizite Admin-Policy verlangen
+- Service-Restarts: standardmässig blocken oder explizite Admin-Policy verlangen
 - Discord-/Webhook-Sends: bestätigen lassen
+
+## API-Schnittstelle
+
+Die OpenAI-kompatible Schnittstelle `/v1/chat/completions` ist vom Login und von CSRF ausgenommen und wird durch ein Bearer-Token geschützt. ARIA erzeugt dieses Token beim ersten Start selbst und zeigt es **einmal** unter *Einstellungen → Sicherheit & Zugriff → API-Zugang* (eigene Seite) an; danach wird nur ein Hash gespeichert. Dort kannst du ein neues Token erstellen (das alte funktioniert dann sofort nicht mehr). Ein Token aus `ARIA_API_AUTH_TOKEN` oder `channels.api.auth_token` hat Vorrang. Ohne Token antwortet die Schnittstelle mit 503, sie ist nie offen. Neue Installationen haben die Schnittstelle **aus**; wer sie braucht, setzt `channels.api.enabled: true` in der `config.yaml`. Bestehende Installationen behalten ihre eigene Einstellung (das Token ist dort ebenfalls automatisch geschützt).
+
+## Standard-Guardrails
+
+Unter Einstellungen → Sicherheit gibt es **Standard-Guardrails**: Schutzregeln, die sich nicht umgehen lassen und vor Bestätigungen und Rezepten greifen. Die Regel «Coding-Agents nur im Vibe:Lab» ist standardmässig aktiv. Abschwächen erfordert eine getippte Bestätigung und wird im Aktivitätsjournal protokolliert. Freigabekarten von Coding-Agents laufen nach 15 Minuten ab.
 
 ## One-Click-Bestätigung
 
@@ -95,13 +104,13 @@ Direkter Public-Internet-Betrieb ohne Zusatzschutz ist für die Alpha nicht empf
 
 ## Backups und Diagnose-Traces
 
-Konfigurations-Backups enthalten standardmäßig weder Secrets noch
+Konfigurations-Backups enthalten standardmässig weder Secrets noch
 Passwort-Hashes. Eine Zugangsdaten-Beilage muss ausdrücklich aktiviert und mit
 einer Passphrase verschlüsselt werden. Das Manifest weist aus, was enthalten und
 nicht enthalten ist.
 
-Native Diagnose-Traces verwenden standardmäßig die Detailtiefe **minimal** und
-werden nach sieben Tagen beziehungsweise beim Größenlimit bereinigt. Der Modus
+Native Diagnose-Traces verwenden standardmässig die Detailtiefe **minimal** und
+werden nach sieben Tagen beziehungsweise beim Grössenlimit bereinigt. Der Modus
 **vollständig** kann redigierte Prompts, Antworten und Tool-Ausgaben enthalten
 und wird deshalb in der Oberfläche deutlich gewarnt.
 

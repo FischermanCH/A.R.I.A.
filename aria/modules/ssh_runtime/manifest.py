@@ -6,9 +6,9 @@ MODULE_MANIFEST: dict[str, Any] = {
     "id": "ssh_runtime", "name": "SSH Runtime", "parent": "ssh",
     "status": "import_boundary_active", "risk": "high_core",
     "lifecycle": "bootstrap_static",
-    "description": "Owns existing SSH execution adapter, runtime class, and canonical Pipeline SSH orchestration helpers without executing SSH.",
-    "python": ["aria/modules/ssh_runtime/agentic_execution.py", "aria/modules/ssh_runtime/capability_execution.py", "aria/modules/ssh_runtime/held_packages.py", "aria/modules/ssh_runtime/native_tools.py", "aria/modules/ssh_runtime/outcome.py", "aria/modules/ssh_runtime/pipeline_helpers.py", "aria/modules/ssh_runtime/registry.py", "aria/modules/ssh_runtime/runtime.py", "aria/modules/ssh_runtime/status.py"],
-    "tests": ["tests/test_ssh_runtime.py", "tests/test_native_agent_ssh_tools.py", "tests/test_agentic_execution.py", "tests/test_execution_dry_run.py", "tests/test_pipeline.py", "tests/test_module_registry.py"],
+    "description": "Owns SSH execution adapters, the Vibe:Lab workspace/PTY/structured-agent transports, and canonical Pipeline SSH orchestration helpers.",
+    "python": ["aria/modules/ssh_runtime/agentic_execution.py", "aria/modules/ssh_runtime/capability_execution.py", "aria/modules/ssh_runtime/held_packages.py", "aria/modules/ssh_runtime/native_tools.py", "aria/modules/ssh_runtime/outcome.py", "aria/modules/ssh_runtime/pipeline_helpers.py", "aria/modules/ssh_runtime/registry.py", "aria/modules/ssh_runtime/runtime.py", "aria/modules/ssh_runtime/vibelab_workspace.py", "aria/modules/ssh_runtime/vibelab_agents.py", "aria/modules/ssh_runtime/vibelab_sandbox.py", "aria/modules/ssh_runtime/status.py"],
+    "tests": ["tests/test_ssh_runtime.py", "tests/test_alpha1151_sandbox.py", "tests/test_native_agent_ssh_tools.py", "tests/test_agentic_execution.py", "tests/test_execution_dry_run.py", "tests/test_pipeline.py", "tests/test_module_registry.py"],
     "depends_on": [
         "action_contracts",
         "action_runtime_debug",
@@ -26,8 +26,17 @@ MODULE_MANIFEST: dict[str, Any] = {
         "ssh_policy",
         "skill_contracts",
     ],
-    "integration_points": ["aria/modules/ssh_runtime/native_tools.py::native_tool_contributions"],
+    "integration_points": [
+        "aria/modules/ssh_runtime/native_tools.py::native_tool_contributions",
+        "aria/modules/ssh_runtime/vibelab_workspace.py::SSHRemoteWorkspaceAdapter",
+        "aria/modules/ssh_runtime/vibelab_agents.py::SSHStructuredAgentTransport",
+    ],
     "external_boundaries": [
+        {
+            "id": "paramiko_transport",
+            "category": "library_service",
+            "disposition": "durable",
+        },
         {
             "id": "runtime_action_execution_boundary",
             "category": "runtime_callback",

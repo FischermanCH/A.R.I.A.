@@ -87,7 +87,11 @@ class DocumentMetaCatalogStore:
 
     async def _embed(self, texts: list[str], *, operation: str, user_id: str = "") -> tuple[list[list[float]], dict[str, int], str]:
         response = await self.embedding_client.embed(texts, source="doc_meta_catalog", operation=operation, user_id=user_id)
-        return [list(map(float, vector)) for vector in response.vectors], dict(response.usage), str(response.model or "")
+        return (
+            [list(map(float, vector)) for vector in response.vectors],
+            dict(response.usage),
+            str(getattr(response, "model", "") or ""),
+        )
 
     async def _ensure_collection(self, vector_size: int) -> None:
         try:
@@ -95,7 +99,21 @@ class DocumentMetaCatalogStore:
         except Exception:
             exists = False
         if exists:
-            return
+            try:
+                info = await self.qdrant.get_collection(collection_name=self.collection_name)
+                vectors = getattr(getattr(getattr(info, "config", None), "params", None), "vectors", None)
+                current_size = int(getattr(vectors, "size", 0) or 0)
+            except Exception:
+                current_size = vector_size
+            if current_size in {0, vector_size}:
+                return
+            base = re.sub(r"_dim_\d+$", "", self.collection_name, flags=re.IGNORECASE)
+            self.collection_name = f"{base}_dim_{vector_size}"
+            try:
+                if await self.qdrant.collection_exists(collection_name=self.collection_name):
+                    return
+            except Exception:
+                pass
         await self.qdrant.create_collection(
             collection_name=self.collection_name,
             vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),

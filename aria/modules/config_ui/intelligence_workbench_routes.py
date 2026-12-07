@@ -12,8 +12,11 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from aria.modules.platform_primitives.display_time import request_display_timezone
 from aria.modules.platform_primitives.i18n import I18NStore
+from aria.modules.model_usage_observability.month_cost import month_cost_summary, month_zone
 from aria.modules.model_usage_observability.llm_audit import GLOBAL_LLM_AUDIT_LOG
+from aria.modules.model_usage_observability.pricing_catalog import resolve_pricing_entry
 from aria.modules import module_route_path, module_template_name
 from aria.modules.native_web_llm.contracts import NativeWebRequest
 from aria.modules.native_web_llm.gateway import NativeWebLLMError
@@ -22,6 +25,14 @@ from aria.modules.native_web_llm.source_policy import resolve_native_web_source_
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 _CONFIG_WORKBENCH_I18N = I18NStore(BASE_DIR / "aria" / "i18n")
+
+
+def _money(value: float, lang: str, digits: int = 2) -> str:
+    """USD amount the way the header chip shows it: German «0,26 $», English «$0.26»."""
+    text = f"{float(value):,.{digits}f}"
+    if str(lang or "de").lower().startswith("de"):
+        return text.replace(",", "\0").replace(".", ",").replace("\0", ".") + " $"
+    return "$" + text
 
 
 def _request_lang(request: Request) -> str:
@@ -135,6 +146,53 @@ class ConfigIntelligenceWorkbenchRouteDeps:
 
 
 def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigIntelligenceWorkbenchRouteDeps) -> None:
+    def stage_document_embedding_change(
+        raw: dict[str, Any], *, username: str, model: str, api_base: str,
+        timeout_seconds: int, fingerprint: str, resolved_model: str,
+        profile_name: str = "", api_key: str = "",
+    ) -> bool:
+        pipeline = deps.get_pipeline()
+        memory_skill = getattr(pipeline, "memory_skill", None)
+        if memory_skill is None:
+            return False
+        documents = memory_skill.document_lifecycle_service().store.list_documents(username)
+        active_fingerprint = str(memory_skill._active_embedding_fingerprint() or "")
+        if not documents or not active_fingerprint or active_fingerprint == fingerprint:
+            raw.pop("document_embedding_pending", None)
+            return False
+        settings = deps.get_settings()
+        pricing = getattr(settings, "pricing", None)
+        price_entry = resolve_pricing_entry(
+            getattr(pricing, "embedding_models", {}) if pricing is not None else {},
+            model,
+            model_aliases=getattr(pricing, "model_aliases", {}) if pricing is not None else {},
+        )
+        input_price = (
+            price_entry.get("input_per_million") if isinstance(price_entry, dict)
+            else getattr(price_entry, "input_per_million", None)
+        ) if price_entry is not None else None
+        preview = memory_skill.document_lifecycle_service().reindex_preview(
+            owner=username, target_model=model, target_dimension=0,
+            price_per_million_tokens=(float(input_price) if input_price is not None else None),
+        )
+        missing = list(preview.get("missing_source_documents") or [])
+        raw["document_embedding_pending"] = {
+            "owner": str(username), "model": str(model), "api_base": str(api_base),
+            "timeout_seconds": int(timeout_seconds), "fingerprint": str(fingerprint),
+            "resolved_model": str(resolved_model), "profile_name": str(profile_name),
+            "document_count": len(documents), "source_gap_count": len(missing),
+            "source_gaps": missing[:100], "created_at": datetime.now(timezone.utc).isoformat(),
+            "estimated_tokens": int(preview.get("estimated_tokens") or 0),
+            "estimated_cost": preview.get("cost"),
+            "estimated_cost_label": str(preview.get("cost_label") or "unknown"),
+        }
+        secure = deps.get_secure_store(raw)
+        if secure and api_key:
+            secure.set_secret("document_embedding_pending.api_key", api_key)
+        elif api_key:
+            raw["document_embedding_pending"]["api_key"] = api_key
+        return True
+
     @app.get("/config/llm/debug", response_class=HTMLResponse)
     async def config_llm_debug_page(request: Request, limit: int = 30) -> HTMLResponse:
         settings = deps.get_settings()
@@ -755,6 +813,80 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
             fallback=_config_ui_path("/config"),
         )
 
+    @app.get("/config/llm/costs", response_class=HTMLResponse)
+    async def config_llm_costs_page(request: Request, saved: int = 0, error: str = "") -> HTMLResponse:
+        settings = deps.get_settings()
+        lang = _request_lang(request)
+        deps.set_logical_back_url(request)
+        raw = deps.read_raw_config()
+        ui_cfg = raw.get("ui", {}) if isinstance(raw.get("ui"), dict) else {}
+        try:
+            limit = max(0.0, float(ui_cfg.get("monthly_cost_limit_usd", getattr(settings.ui, "monthly_cost_limit_usd", 0.0)) or 0.0))
+        except (TypeError, ValueError):
+            limit = 0.0
+        summary = await month_cost_summary(deps.get_pipeline().token_tracker, month_zone(request_display_timezone(request, settings)))
+        share = round(summary["cost_usd"] / limit * 100) if limit > 0 else None
+        context = deps.build_config_page_context(
+            request,
+            saved=saved,
+            error=error,
+            logical_back_fallback=_config_ui_path("/config/intelligence"),
+            page_return_to=_config_ui_path("/config/intelligence"),
+            config_nav="intelligence",
+            page_heading=deps.msg(lang, "Kosten & Limit", "Costs & limit"),
+        )
+        context.update(
+            {
+                "cost_month": summary["month"],
+                "cost_usd": summary["cost_usd"],
+                "cost_priced_requests": summary["priced_requests"],
+                "cost_by_model": [{**row, "cost_text": _money(row["cost_usd"], lang, 4)} for row in summary["by_model"]],
+                "cost_usd_text": _money(summary["cost_usd"], lang),
+                "cost_limit_text": _money(limit, lang) if limit > 0 else "",
+                "cost_limit": f"{limit:g}" if limit > 0 else "",
+                "cost_limit_value": limit,
+                "cost_share": share,
+                "cost_level": "danger" if share is not None and share >= 95 else "warn" if share is not None and share >= 80 else "ok",
+            }
+        )
+        return deps.templates.TemplateResponse(request=request, name=_config_ui_template("config_llm_costs.html"), context=context)
+
+    @app.post("/config/llm/costs/save")
+    async def config_llm_costs_save(
+        request: Request,
+        monthly_cost_limit: str = Form(""),
+        return_to: str = Form(""),
+    ) -> RedirectResponse:
+        lang = _request_lang(request)
+        try:
+            clean = str(monthly_cost_limit or "").strip().replace(",", ".")
+            try:
+                value = float(clean) if clean else 0.0
+            except ValueError:
+                value = -1.0
+            if not (0.0 <= value <= 1_000_000.0):
+                raise ValueError(deps.msg(lang, "Das Monatslimit muss eine positive Zahl sein.", "The monthly limit must be a positive number."))
+            raw = deps.read_raw_config()
+            raw.setdefault("ui", {})
+            if not isinstance(raw["ui"], dict):
+                raw["ui"] = {}
+            raw["ui"]["monthly_cost_limit_usd"] = value
+            deps.write_raw_config(raw)
+            deps.reload_runtime()
+            return deps.redirect_with_return_to(
+                f"{_config_ui_path('/config/llm/costs')}?saved=1",
+                request,
+                fallback=_config_ui_path("/config/intelligence"),
+                return_to=return_to,
+            )
+        except (OSError, ValueError) as exc:
+            return deps.redirect_with_return_to(
+                f"{_config_ui_path('/config/llm/costs')}?error={quote_plus(str(exc))}",
+                request,
+                fallback=_config_ui_path("/config/intelligence"),
+                return_to=return_to,
+            )
+
     @app.get("/config/embeddings", response_class=HTMLResponse)
     async def config_embeddings_page(
         request: Request,
@@ -813,6 +945,10 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
                 "active_embedding_profile": active_embedding_profile,
                 "active_embedding_meta": active_embedding_meta,
                 "embedding_guard": guard_context,
+                "document_embedding_pending": (
+                    dict(raw.get("document_embedding_pending") or {})
+                    if isinstance(raw.get("document_embedding_pending"), dict) else {}
+                ),
             },
         )
 
@@ -842,13 +978,27 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
                 confirm_phrase=confirm_embedding_phrase,
             )
 
-            raw.setdefault("embeddings", {})
-            raw["embeddings"]["model"] = str(profile.get("model", "")).strip()
-            raw["embeddings"]["api_base"] = str(profile.get("api_base", "")).strip() or None
             store = deps.get_secure_store(raw)
             profile_api_key = str(profile.get("api_key", "")).strip()
             if store:
                 profile_api_key = store.get_secret(f"profiles.embeddings.{name}.api_key", default=profile_api_key)
+            staged = stage_document_embedding_change(
+                raw, username=username, model=str(profile.get("model", "")).strip(),
+                api_base=str(profile.get("api_base", "")).strip(),
+                timeout_seconds=int(profile.get("timeout_seconds", 60)),
+                fingerprint=fingerprint, resolved_model=resolved_model,
+                profile_name=name, api_key=profile_api_key,
+            )
+            if staged:
+                deps.write_raw_config(raw)
+                deps.reload_runtime()
+                return deps.redirect_with_return_to(
+                    f"{_config_ui_path('/config/embeddings')}?info=document_embedding_pending",
+                    request, fallback=_config_ui_path("/config"),
+                )
+            raw.setdefault("embeddings", {})
+            raw["embeddings"]["model"] = str(profile.get("model", "")).strip()
+            raw["embeddings"]["api_base"] = str(profile.get("api_base", "")).strip() or None
             raw["embeddings"]["api_key"] = profile_api_key
             raw["embeddings"]["timeout_seconds"] = int(profile.get("timeout_seconds", 60))
             if store and profile_api_key:
@@ -920,30 +1070,42 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
                 "api_key": "",
                 "timeout_seconds": int(timeout_seconds),
             }
-            deps.set_active_profile(raw, "embeddings", name)
-            raw.setdefault("embeddings", {})
-            raw["embeddings"].update(
-                {
-                    "model": cleaned_model,
-                    "api_base": api_base.strip() or None,
-                    "api_key": "",
-                    "timeout_seconds": int(timeout_seconds),
-                }
-            )
-            raw.setdefault("memory", {})
-            raw["memory"]["embedding_fingerprint"] = fingerprint
-            raw["memory"]["embedding_model"] = resolved_model
             store = deps.get_secure_store(raw)
+            staged = stage_document_embedding_change(
+                raw, username=username, model=cleaned_model,
+                api_base=api_base.strip(), timeout_seconds=int(timeout_seconds),
+                fingerprint=fingerprint, resolved_model=resolved_model,
+                profile_name=name, api_key=cleaned_api_key,
+            )
             if store and cleaned_api_key:
-                store.set_secret("embeddings.api_key", cleaned_api_key)
                 store.set_secret(f"profiles.embeddings.{name}.api_key", cleaned_api_key)
             elif not store:
                 raw["profiles"]["embeddings"][name]["api_key"] = cleaned_api_key
-                raw["embeddings"]["api_key"] = cleaned_api_key
+            if not staged:
+                deps.set_active_profile(raw, "embeddings", name)
+                raw.setdefault("embeddings", {})
+                raw["embeddings"].update(
+                    {
+                        "model": cleaned_model,
+                        "api_base": api_base.strip() or None,
+                        "api_key": "",
+                        "timeout_seconds": int(timeout_seconds),
+                    }
+                )
+                raw.setdefault("memory", {})
+                raw["memory"]["embedding_fingerprint"] = fingerprint
+                raw["memory"]["embedding_model"] = resolved_model
+                if store and cleaned_api_key:
+                    store.set_secret("embeddings.api_key", cleaned_api_key)
+                elif not store:
+                    raw["embeddings"]["api_key"] = cleaned_api_key
             deps.write_raw_config(raw)
             deps.reload_runtime()
             return deps.redirect_with_return_to(
-                f"{_config_ui_path('/config/embeddings')}?saved=1",
+                (
+                    f"{_config_ui_path('/config/embeddings')}?info=document_embedding_pending"
+                    if staged else f"{_config_ui_path('/config/embeddings')}?saved=1"
+                ),
                 request,
                 fallback=_config_ui_path("/config"),
             )
@@ -1017,16 +1179,10 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
             )
 
             raw = deps.read_raw_config()
-            raw.setdefault("embeddings", {})
-            raw["embeddings"]["model"] = cleaned_model
-            raw["embeddings"]["api_base"] = api_base.strip() or None
-            raw["embeddings"]["api_key"] = ""
-            raw["embeddings"]["timeout_seconds"] = int(timeout_seconds)
             active_name = deps.get_active_profile_name(raw, "embeddings")
             requested_name = deps.sanitize_profile_name(profile_name)
             target_name = requested_name or active_name
             if target_name:
-                deps.set_active_profile(raw, "embeddings", target_name)
                 raw.setdefault("profiles", {})
                 raw["profiles"].setdefault("embeddings", {})
                 if isinstance(raw["profiles"]["embeddings"], dict):
@@ -1036,22 +1192,39 @@ def register_config_intelligence_workbench_routes(app: FastAPI, deps: ConfigInte
                         "api_key": "",
                         "timeout_seconds": int(timeout_seconds),
                     }
-            raw.setdefault("memory", {})
-            raw["memory"]["embedding_fingerprint"] = fingerprint
-            raw["memory"]["embedding_model"] = resolved_model
             store = deps.get_secure_store(raw)
-            if store and cleaned_api_key:
-                store.set_secret("embeddings.api_key", cleaned_api_key)
+            staged = stage_document_embedding_change(
+                raw, username=username, model=cleaned_model,
+                api_base=api_base.strip(), timeout_seconds=int(timeout_seconds),
+                fingerprint=fingerprint, resolved_model=resolved_model,
+                profile_name=target_name or "", api_key=cleaned_api_key,
+            )
+            if store and cleaned_api_key and target_name:
+                store.set_secret(f"profiles.embeddings.{target_name}.api_key", cleaned_api_key)
+            elif not store and target_name and isinstance(raw.get("profiles", {}).get("embeddings"), dict):
+                raw["profiles"]["embeddings"][target_name]["api_key"] = cleaned_api_key
+            if not staged:
+                raw.setdefault("embeddings", {})
+                raw["embeddings"].update({
+                    "model": cleaned_model, "api_base": api_base.strip() or None,
+                    "api_key": "", "timeout_seconds": int(timeout_seconds),
+                })
                 if target_name:
-                    store.set_secret(f"profiles.embeddings.{target_name}.api_key", cleaned_api_key)
-            elif not store:
-                raw["embeddings"]["api_key"] = cleaned_api_key
-                if target_name and isinstance(raw.get("profiles", {}).get("embeddings"), dict):
-                    raw["profiles"]["embeddings"][target_name]["api_key"] = cleaned_api_key
+                    deps.set_active_profile(raw, "embeddings", target_name)
+                raw.setdefault("memory", {})
+                raw["memory"]["embedding_fingerprint"] = fingerprint
+                raw["memory"]["embedding_model"] = resolved_model
+                if store and cleaned_api_key:
+                    store.set_secret("embeddings.api_key", cleaned_api_key)
+                elif not store:
+                    raw["embeddings"]["api_key"] = cleaned_api_key
             deps.write_raw_config(raw)
             deps.reload_runtime()
             return deps.redirect_with_return_to(
-                f"{_config_ui_path('/config/embeddings')}?saved=1",
+                (
+                    f"{_config_ui_path('/config/embeddings')}?info=document_embedding_pending"
+                    if staged else f"{_config_ui_path('/config/embeddings')}?saved=1"
+                ),
                 request,
                 fallback=_config_ui_path("/config"),
             )

@@ -36,7 +36,7 @@ class ConnectionRoutingSpec:
 _CONNECTION_SUMMARY_HIDDEN_FIELDS = {
     "service_url", "password", "auth_token", "port", "timeout_seconds",
     "send_test_messages", "allow_skill_messages", "alert_skill_errors",
-    "alert_connection_changes", "alert_system_events", "starttls", "use_ssl", "use_tls",
+    "alert_connection_changes", "alert_system_events", "alert_vibelab_events", "starttls", "use_ssl", "use_tls",
 }
 
 
@@ -215,6 +215,7 @@ CONNECTION_CATALOG: dict[str, dict[str, Any]] = {
             "alert_skill_errors": False,
             "alert_connection_changes": False,
             "alert_system_events": False,
+            "alert_vibelab_events": False,
         },
         "menu_title_key": "config_conn.discord_title",
         "menu_desc_key": "config_conn.discord_subtitle",
@@ -308,6 +309,14 @@ CONNECTION_CATALOG: dict[str, dict[str, Any]] = {
                 "hint": _config_text("discord_alert_system_events_hint", "Send compact messages on ARIA startup and similar system events."),
                 "toggle_key": "config_conn.discord_alert_system_events_toggle",
                 "toggle": _config_text("discord_alert_system_events_toggle", "Send system events"),
+            },
+            "alert_vibelab_events": {
+                "type": "bool",
+                "label": _config_text("discord_alert_vibelab_events", "Vibe:Lab events"),
+                "section": "events",
+                "title": _config_text("discord_alert_vibelab_events", "Vibe:Lab events"),
+                "hint": _config_text("discord_alert_vibelab_events_hint", "Reports approval requests and completed or failed runs without task or command text."),
+                "toggle": _config_text("discord_alert_vibelab_events_toggle", "Report Vibe:Lab events"),
             },
             **COMMON_METADATA_FIELD_SPECS,
         },

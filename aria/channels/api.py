@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException
 
+from aria.channels import api_token
 from aria.modules.model_gateway_clients.llm import LLMClientError
 from aria.modules.pipeline_orchestrator.pipeline import Pipeline
 from aria.modules.platform_primitives.prompt_loader import PromptLoadError
@@ -22,7 +24,14 @@ def _unauthorized() -> HTTPException:
     return HTTPException(status_code=401, detail="Unauthorized")
 
 
-def register_api_routes(app, pipeline: Pipeline, auth_token: str = "") -> APIRouter:
+def register_api_routes(
+    app,
+    pipeline: Pipeline,
+    auth_token: str = "",
+    *,
+    get_store: Callable[[], Any] | None = None,
+    require_token: bool = False,
+) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["openai-compatible"])
 
     @router.post("/chat/completions")
@@ -30,10 +39,16 @@ def register_api_routes(app, pipeline: Pipeline, auth_token: str = "") -> APIRou
         payload: dict[str, Any],
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        if auth_token:
-            expected = f"Bearer {auth_token}"
-            if authorization != expected:
+        store = get_store() if get_store is not None else None
+        if auth_token or store is not None or require_token:
+            scheme, _, value = str(authorization or "").partition(" ")
+            supplied = value.strip() if scheme.lower() == "bearer" else ""
+            verdict = api_token.verify(store, supplied, auth_token)
+            if verdict is None:                       # no token exists and none could be created: never "open"
+                raise HTTPException(status_code=503, detail="API token is not configured")
+            if not verdict:
                 raise _unauthorized()
+            api_token.touch_last_used(store)
 
         messages = payload.get("messages")
         if not isinstance(messages, list) or not messages:

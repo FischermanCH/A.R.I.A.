@@ -3,16 +3,8 @@
 {% block page_body %}
 {% set product_info_path = module_route_path('static_help_docs', '/product-info') %}
 <section class="panel docs-clean-layout">
-  <div class="page-head">
-    <div>
-      <p class="section-kicker">{{ tr(request, 'product_info.kicker', 'Produkt-Info') }}</p>
-      <h2>{{ tr(request, 'product_info.title', 'ARIA Produkt-Info') }}</h2>
-    </div>
-  </div>
-
-  {% with docs_current='product_info' %}
-    {% include "_docs_nav.html" %}
-  {% endwith %}
+  {% set selected_help_doc_id = 'product_info' %}
+  {% include "_page_header.html" %}
 
   <div class="product-doc-grid docs-clean-grid">
     {% for product_doc in product_docs %}

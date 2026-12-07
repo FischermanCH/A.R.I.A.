@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block page_header %}
 <main class="config-layout memory-domain-shell activity-journal-page">
-  {% include "_memories_nav.html" %}
+  {% set nav_section_id = 'memory' %}{% include "_section_tab_bar.html" %}
   <section class="floating-card config-domain-section">
     <div class="page-title-row"><span>{{ icon('activities', 'page-title-icon') }}</span><h1>{{ tr(request, 'activity_journal.title', 'Aktivitätsjournal') }}</h1></div>
     <p class="ui-page-purpose">{{ tr(request, 'activity_journal.purpose', 'Ein kompakter, privater Verlauf abgeschlossener ARIA-Aktivitäten. Rohdaten, Datei- und Dokumentinhalte werden hier nicht gespeichert.') }}</p>

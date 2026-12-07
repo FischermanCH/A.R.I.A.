@@ -13,12 +13,13 @@ from aria.modules.sdk import NativeToolBinding, NativeToolContext, NativeToolCon
 WEB_EVIDENCE_SOURCE_AUTHORITY = "native_web_llm:provider_evidence"
 
 
-def _terminal_web_content(answer: str, citations: tuple[Any, ...]) -> str:
+def _terminal_web_content(answer: str, citations: tuple[Any, ...], language: str = "en") -> str:
     source_lines = []
     for citation in citations[:6]:
         title = str(citation.title or citation.url).replace("[", "\\[").replace("]", "\\]")
         source_lines.append(f"- [{title}]({citation.url})")
-    return f"{answer.strip()}\n\nSources:\n" + "\n".join(source_lines)
+    label = "Quellen" if str(language).lower().startswith("de") else "Sources"
+    return f"{answer.strip()}\n\n{label}:\n" + "\n".join(source_lines)
 
 
 def native_tool_contributions(runtime_owner: Any) -> tuple[NativeToolBinding, ...]:
@@ -66,7 +67,8 @@ def native_tool_contributions(runtime_owner: Any) -> tuple[NativeToolBinding, ..
             raise RuntimeError(f"native_agent_web_evidence_invalid:{errors}")
         if evidence_store is not None:
             evidence_store.schedule_update(query, result)
-        return NativeToolResult(_terminal_web_content(result.answer, result.citations), "web_search")
+        language = str(getattr(getattr(getattr(runtime_owner, "settings", None), "ui", None), "language", "en") or "en")
+        return NativeToolResult(_terminal_web_content(result.answer, result.citations, language), "web_search")
 
     return (NativeToolBinding(contract=NativeToolContract(
         owner_module_id="native_web_llm", name="web_search_fetch",

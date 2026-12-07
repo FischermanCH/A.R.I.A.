@@ -1,6 +1,6 @@
 # Qdrant in ARIA
 
-Updated: 2026-06-09
+Updated: 2026-11-17
 
 Qdrant is ARIA's separate vector store. It intentionally stays its own stack service so memory, document RAG, and routing indexes do not disappear into the app container.
 
@@ -22,13 +22,13 @@ Qdrant is ARIA's separate vector store. It intentionally stays its own stack ser
 
 ## Routing and Agentic Intelligence
 
-Qdrant is not only memory. ARIA also uses semantic candidates for connection routing. When deterministic matches are uncertain, ARIA can combine Qdrant candidates with LLM context.
+Qdrant is not only memory. It also holds routing indexes (connection and action catalogues); they are built at start-up and shown under `/stats`.
 
 Important: Qdrant does not decide alone. Policy, guardrails, and runtime remain separate layers.
 
-## Qdrant Brain in the Memory Map
+## Memory browser (graph)
 
-`/memories` includes a visual Qdrant Brain view. ARIA reads a bounded sample from user memory and document collections in read-only mode, computes semantic edges server-side, and renders a zoomable drilldown graph from that data.
+`/memories` includes a visual graph of your Qdrant data. ARIA reads a bounded sample from user memory and document collections in read-only mode, computes semantic edges server-side, and renders a zoomable drilldown graph from that data.
 
 The view is meant for observation and debugging:
 
@@ -38,11 +38,15 @@ The view is meant for observation and debugging:
 - it is intentionally capped so large Qdrant instances do not block the UI
 - on touch devices it starts in browse mode: normal scrolling and tapping stay available; `Move graph` deliberately enables graph pan and node drag
 
+## Setup and monitoring
+
+The Qdrant connection (URL, API key, collection) and the automatic reindex schedule are under Memory maintenance → "Index and setup" (`/memories/config`, admin only). Under "Manage documents" you can see actually allocated versus reserved storage.
+
 ## Day-to-day checks
 
 If memory, RAG, or routing feels weak:
 
-- check `/stats` preflight
+- check the `/stats` startup check
 - open `/memories`
 - check embedding model and fingerprint
 - check routing-index status under `/stats`

@@ -116,9 +116,11 @@ from aria.modules.ui_admin.manifest import MODULE_MANIFEST as UI_ADMIN_MANIFEST
 from aria.modules.website_ui.manifest import MODULE_MANIFEST as WEBSITE_UI_MANIFEST
 from aria.modules.website_runtime.manifest import MODULE_MANIFEST as WEBSITE_RUNTIME_MANIFEST
 from aria.modules.validation import require_valid_module_registry
+from aria.modules.vibelab.manifest import MODULE_MANIFEST as VIBELAB_MANIFEST
 
 
 MODULE_MANIFESTS: dict[str, Mapping[str, Any]] = {
+    str(VIBELAB_MANIFEST["id"]): VIBELAB_MANIFEST,
     str(ACTIVITY_JOURNAL_MANIFEST["id"]): ACTIVITY_JOURNAL_MANIFEST,
     str(ACTION_CONFIRMATION_MANIFEST["id"]): ACTION_CONFIRMATION_MANIFEST,
     str(ACTION_CONTRACTS_MANIFEST["id"]): ACTION_CONTRACTS_MANIFEST,

@@ -21,7 +21,7 @@
           {% if row.enabled %}checked{% endif %}
           {% if recipes_readonly %}disabled{% endif %}
         >
-        {{ row.title }} {{ tr(request, 'recipes.enable', 'aktivieren') }}
+        {{ tr(request, 'recipes.enable_named', '{name} aktivieren').replace('{name}', row.title) }}
       </label>
       <details class="skill-details">
         <summary>{{ tr(request, 'recipes.details', 'Details') }}</summary>

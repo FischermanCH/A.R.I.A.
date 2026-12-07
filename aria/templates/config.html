@@ -33,7 +33,7 @@
   </details>
 {%- endmacro %}
 <main class="config-layout">
-  {% include "_config_nav.html" %}
+  {% include "_section_tab_bar.html" %}
   {% if error_message %}
   <section class="floating-card">
     <div class="alert err">{{ error_message }}</div>
@@ -162,7 +162,7 @@
   {% call config_section(
     tr(request, 'config.operations_title', 'Betrieb & Transfer'),
     tr(request, 'config.operations_desc', 'Logs, Cleanup und Backups an einem ruhigeren Ort für den täglichen Betrieb.'),
-    2,
+    4,
     False,
     'config-operations'
   ) %}
@@ -184,6 +184,10 @@
       <a class="config-submenu-item" href="{{ config_logs_path }}?return_to=%2Fconfig">
         <span class="submenu-icon-wrap">{{ icon('logs', 'submenu-icon') }}</span>
         <span class="submenu-copy"><span class="submenu-title">{{ tr(request, 'config.logs_title', 'Logs & Cleanup') }}</span><span class="submenu-desc">{{ tr(request, 'config.logs_desc', 'Automatically clean up token/run logs and control retention.') }}</span></span>
+      </a>
+      <a class="config-submenu-item" href="/diagnostics/viewport">
+        <span class="submenu-icon-wrap">{{ icon('stats', 'submenu-icon') }}</span>
+        <span class="submenu-copy"><span class="submenu-title">Viewport-Diagnose</span><span class="submenu-desc">Safe Areas, Geräteklasse und sichtbare App-Höhe prüfen.</span></span>
       </a>
     </div>
   {% endcall %}

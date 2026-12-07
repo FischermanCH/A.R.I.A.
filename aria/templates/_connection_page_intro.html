@@ -1,18 +1,13 @@
 {% from "_icons.html" import icon %}
 {% set connection_intro_back_url = connection_intro.back_url if connection_intro.back_url is defined else '' %}
 <section class="config-card{% if connection_page_type == 'overview' %} connection-overview-shell{% endif %}">
-  {% if connection_page_type == 'overview' %}
-  <header class="connection-overview-header">
-    <div>
-      <h1>{{ tr(request, connection_intro.title_key, connection_intro.title) }}</h1>
-      <p class="ui-page-purpose connection-page-purpose">{{ tr(request, connection_intro.subtitle_key, connection_intro.subtitle) }}</p>
-    </div>
-    <a class="button-like ui-primary-action connection-overview-create" href="{{ connection_mode_create_url or connection_create_url }}">{{ tr(request, connection_intro.create_label_key, connection_intro.create_label) }}</a>
-  </header>
-  {% else %}
-  <h1>{{ tr(request, connection_intro.title_key, connection_intro.title) }}</h1>
-  <p class="ui-page-purpose connection-page-purpose">{{ tr(request, connection_intro.subtitle_key, connection_intro.subtitle) }}</p>
-  {% endif %}
+  {% set page_header_title = tr(request, connection_intro.title_key, connection_intro.title) %}
+  {% set page_header_purpose = tr(request, connection_intro.subtitle_key, connection_intro.subtitle) %}
+  {% set page_header_info = page_header_purpose %}
+  {% set page_header_info_id = 'connection-' ~ connection_intro.kind|default(connection_page_type) %}
+  {% set page_header_level = 1 %}
+  {% if connection_page_type == 'overview' %}{% set page_header_action_href = connection_mode_create_url or connection_create_url %}{% set page_header_action_label = tr(request, connection_intro.create_label_key, connection_intro.create_label) %}{% endif %}
+  {% include "_page_header.html" %}
   <div class="inline-actions">
     <a class="button-link subtle-link ui-action-link" data-ui-back-link="true" href="{{ connection_intro_back_url }}">{{ icon('arrow_left', 'ui-action-icon') }}{{ tr(request, connection_intro.back_label_key or 'config_conn.back_to_hub', connection_intro.back_label or 'Back to connection overview') }}</a>
   </div>

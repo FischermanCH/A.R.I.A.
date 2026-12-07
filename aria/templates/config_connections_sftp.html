@@ -6,7 +6,7 @@
 <main class="config-layout connection-{{ connection_page_type }}" data-ui-page-type="{{ connection_page_type }}">
   {% include "_connection_page_intro.html" %}
   {% include "_connection_status_block.html" %}
-  {% include "_connection_mode_nav.html" %}
+  {% include "_section_tab_bar.html" %}
 
   {% if connection_page_type == 'detail' %}<details id="manage-existing" class="config-card config-section-details connection-mode-card connection-mode-edit" open>
     <summary class="config-section-summary"><span class="config-section-heading"><span class="config-section-title-row"><h3>{{ tr(request,'config_conn.edit_existing_title','Bestehendes Profil bearbeiten') }}</h3></span><span class="config-section-desc">{{ tr(request,'config_conn.edit_existing_subtitle','Profilkarte anklicken oder hier das aktuell geladene Profil bearbeiten.') }}</span></span></summary>

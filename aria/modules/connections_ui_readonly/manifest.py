@@ -7,6 +7,7 @@ from typing import Any
 
 MODULE_MANIFEST: dict[str, Any] = {
     "id": "connections_ui_readonly",
+    "settings_navigation": [{"group": "connections", "order": 35, "title_key": "base.nav_connections", "title_default": "Connections", "icon": "connections", "landing_nav_id": "connections.overview", "items": ["connections.overview", "connections.status", "connections.types", "connections.templates"]}],
     "name": "Connections UI Readonly",
     "status": "import_boundary_active",
     "lifecycle": "bootstrap_static",

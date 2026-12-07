@@ -1,6 +1,6 @@
 # Releases and Upgrades
 
-Aktuelle Public Alpha: `0.1.0-alpha604`.
+Aktuelle Public Alpha: `0.1.0-alpha1007`. Wer von `0.1.0-alpha604` kommt, erstellt vor dem Image-Wechsel ein Backup unter `/config/backup` und liest die Upgrade-Hinweise in `CHANGELOG.de.md`.
 
 ARIA hat drei Update-Wege. Diese sollten sauber getrennt bleiben.
 
@@ -20,7 +20,7 @@ cd /opt/aria/aria
 Der normale `aria-stack.sh update` erzeugt nur `aria` neu. Qdrant und alle Volumes bleiben unangetastet.
 Sobald ARIA danach wieder gesund ist, entfernen managed/interne Helper dangling Docker-Image-Layer und alte ungenutzte ARIA-Docker-Images. Container, Volumes, Sidecars und getaggte fremde Images werden nicht bereinigt.
 
-ARIA kann unter `/stats#runtime-health` ein Third-party-Sidecar-Inventar anzeigen, wenn die Runtime Docker-Container-Metadaten sehen darf. Wenn die Runtime Docker nicht sieht, ist das nur informativ; normale Updates lassen Sidecars trotzdem unverändert.
+ARIA kann auf `/stats` im Prüfblock «Laufzeit & Dienste» ein Third-party-Sidecar-Inventar anzeigen, wenn die Runtime Docker-Container-Metadaten sehen darf. Wenn die Runtime Docker nicht sieht, ist das nur informativ; normale Updates lassen Sidecars trotzdem unverändert.
 
 Wenn ein Release das Stack-Layout selbst ändert:
 
@@ -32,12 +32,12 @@ aria-setup upgrade --install-dir /opt/aria/aria
 
 Nach einem bewussten Sidecar-/Full-Stack-Update kurz prüfen:
 
-1. `/health` und `/stats#runtime-health`
+1. `/health` und der Prüfblock «Laufzeit & Dienste» auf `/stats`
 2. `Memory / Qdrant` plus eine Memory- oder Notes-gestützte Chatfrage
 3. Provider-/Web-Tooling-Bereitschaft, falls Webantworten aktiviert sind
 4. `/updates`, damit der kontrollierte Update-Pfad weiter erreichbar ist
 
-Managed Installs können auch die Browser-Update-Seite unter `/updates` anbieten.
+Die Seite `/updates` (Menü Hilfe → Updates) zeigt auf jeder Installation die installierte Version, die neueste öffentliche Version und die Release Notes. Auf Managed Installs mit aktivem `aria-updater`-Helper startet ein Admin dort mit «Update starten» das kontrollierte Update; Helper-Status, aktueller Schritt und «Update-Log» stehen auf derselben Seite, und die Seite verbindet sich nach dem Neustart automatisch wieder. Alternativ kann ein Admin das Update im Chat anfordern; es wird vor dem Start bestätigt. Freie Docker- oder Portainer-Setups bleiben manuell.
 
 ## 2. Manuelle Public-Docker-Compose-Installs
 
@@ -88,9 +88,9 @@ Sicherheitsverhalten:
 
 - `aria --version`
 - `aria version-check`
-- `/stats` Preflight
+- `/stats` Starttest (Prüfblock «Startprüfung»)
 - `/updates` Helper-Status bei Managed Installs
-- harter Browser-Reload nach größeren UI-/CSS-Updates
+- harter Browser-Reload nach grösseren UI-/CSS-Updates
 
 Referenzen:
 

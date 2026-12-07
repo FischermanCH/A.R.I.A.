@@ -4,6 +4,11 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     restart: unless-stopped
+    logging: &aria_logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       QDRANT__SERVICE__API_KEY: ${ARIA_QDRANT_API_KEY}
     volumes:
@@ -14,6 +19,7 @@ services:
   aria:
     image: ${ARIA_IMAGE:-fischermanch/aria:alpha}
     restart: unless-stopped
+    logging: *aria_logging
     depends_on:
       - qdrant
     ports:
@@ -44,6 +50,7 @@ services:
   aria-updater:
     image: ${ARIA_IMAGE:-fischermanch/aria:alpha}
     restart: unless-stopped
+    logging: *aria_logging
     depends_on:
       - aria
     environment:

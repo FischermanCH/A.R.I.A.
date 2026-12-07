@@ -8,6 +8,7 @@ from typing import Any
 
 from aria.modules.auth_policy.access_policy import is_admin
 from aria.modules.recipe_runtime.contracts import DIRECT_SSH_RECIPE_ID
+from aria.modules.runtime_guardrails.guardrails import evaluate_standard_ssh_guardrails
 from aria.modules.sdk import NativeToolBinding, NativeToolContext, NativeToolContract, NativeToolResult
 from aria.modules.ssh_runtime.runtime import resolve_ssh_connection
 
@@ -63,6 +64,51 @@ def _safe_failure(error: str, *, read_only: bool) -> tuple[str, str]:
 
 
 def native_tool_contributions(runtime_owner: Any) -> tuple[NativeToolBinding, ...]:
+    async def ssh_command_preflight(
+        context: NativeToolContext, arguments: Mapping[str, Any],
+    ) -> NativeToolResult | None:
+        if not is_admin(context.auth_role):
+            return _forbidden("ssh_command")
+        parsed = _arguments(arguments)
+        if parsed is None:
+            return None
+        command, targets, _timeout = parsed
+        profiles = getattr(getattr(runtime_owner.settings, "connections", None), "ssh", None)
+        if not isinstance(profiles, Mapping):
+            profiles = {}
+        runtime = getattr(runtime_owner, "_ssh_runtime", None)
+        configured = (
+            tuple(runtime.standard_guardrail_binaries())
+            if runtime is not None and callable(getattr(runtime, "standard_guardrail_binaries", None))
+            else ()
+        )
+        blocked: list[str] = []
+        for target in targets:
+            resolved = resolve_ssh_connection(profiles, target)
+            if resolved is None:
+                continue
+            canonical_ref, _connection = resolved
+            decision = evaluate_standard_ssh_guardrails(
+                settings=runtime_owner.settings,
+                connection_ref=canonical_ref,
+                command=command,
+                configured_agent_binaries=configured,
+            )
+            if not decision.allowed:
+                blocked.append(canonical_ref)
+        if not blocked:
+            return None
+        return NativeToolResult(json.dumps({
+            "status": "blocked",
+            "reason": "standard_guardrail_coding_agents_vibelab_only",
+            "rule": "coding_agents_vibelab_only",
+            "targets": blocked,
+            "message": (
+                "Coding-Agents laufen nur im Vibe:Lab in einem Projekt. "
+                "Standard-Guardrail: /config/security/standard-guardrails"
+            ),
+        }, ensure_ascii=True, sort_keys=True), "ssh_command")
+
     async def execute(
         context: NativeToolContext, arguments: Mapping[str, Any], *, read_only: bool,
     ) -> NativeToolResult:
@@ -175,5 +221,5 @@ def native_tool_contributions(runtime_owner: Any) -> tuple[NativeToolBinding, ..
                 "recipes_execute instead."
             ),
             effect="mutating", confirmation_required=True, order=621, **shared,
-        ), ssh_command),
+        ), ssh_command, preflight=ssh_command_preflight),
     )

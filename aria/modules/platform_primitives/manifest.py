@@ -23,8 +23,12 @@ MODULE_MANIFEST: dict[str, Any] = {
         "aria/modules/platform_primitives/actionable_sequence.py",
         "aria/modules/platform_primitives/observed_claims.py",
         "aria/modules/platform_primitives/connection_refs.py",
+        "aria/modules/platform_primitives/remote_workspace.py",
+        "aria/modules/platform_primitives/secret_redaction.py",
+        "aria/modules/platform_primitives/sandbox_paths.py",
     ],
     "tests": [
+        "tests/test_alpha1150_secret_redaction.py",
         "tests/test_i18n.py",
         "tests/test_i18n_core_surfaces.py",
         "tests/test_i18n_language_switch.py",

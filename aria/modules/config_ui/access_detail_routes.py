@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+import secrets
+import time
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -11,6 +13,9 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from datetime import datetime
+
+from aria.channels import api_token
 from aria.modules.platform_primitives.i18n import I18NStore
 from aria.modules.runtime_guardrails.guardrails import (
     GUARDRAIL_CATALOG,
@@ -121,9 +126,45 @@ class ConfigAccessDetailRouteDeps:
     get_auth_session_max_age_seconds: IntGetter
     cookie_name_for_request: CookieNameResolver
     cookie_scope_for_request: CookieScopeResolver
+    get_secure_store: Callable[[], Any | None] | None = None
 
 
 def register_config_access_detail_routes(app: FastAPI, deps: ConfigAccessDetailRouteDeps) -> None:
+    def _standard_guardrail_rows() -> list[dict[str, Any]]:
+        settings = deps.get_settings()
+        states = getattr(settings.security, "standard_guardrails", {}) or {}
+        state = states.get("coding_agents_vibelab_only") if isinstance(states, dict) else None
+        exceptions = list(getattr(state, "connection_exceptions", ()) or ()) if state else []
+        enabled = bool(getattr(state, "enabled", True)) if state else True
+        ssh_rows = getattr(getattr(settings, "connections", None), "ssh", {}) or {}
+        return [{
+            "id": "coding_agents_vibelab_only",
+            "enabled": enabled,
+            "connection_exceptions": sorted(str(value) for value in exceptions),
+            "connection_options": sorted(str(value) for value in ssh_rows.keys()) if isinstance(ssh_rows, dict) else [],
+        }]
+
+    def _journal_standard_guardrail_change(request: Request, summary: str) -> None:
+        try:
+            pipeline = deps.get_pipeline()
+            finalize = getattr(pipeline, "_activity_journal_turn_finalizer", None)
+            if not callable(finalize):
+                return
+            session = deps.get_auth_session_from_request(request) or {}
+            lang = str(getattr(request.state, "lang", "de") or "de")
+            now = time.time()
+            finalize(
+                user_id=str(session.get("username") or "admin"),
+                turn_id="standard-guardrail-" + secrets.token_hex(8),
+                started_at=now, finished_at=now,
+                goal=_config_access_text(lang, "standard_guardrail_journal_goal", "Change default guardrail"),
+                used_tool_names=("standard_guardrail_admin",), outcome_status="ok",
+                outcome_phrase=summary, confirmations={"asked": 1, "approved": 1, "rejected": 0},
+            )
+        except Exception:
+            # Audit writing is best-effort and must not corrupt the config transaction.
+            pass
+
     def _security_page_context(
         request: Request,
         *,
@@ -176,6 +217,7 @@ def register_config_access_detail_routes(app: FastAPI, deps: ConfigAccessDetailR
                 "guardrail_refs": guardrail_refs,
                 "guardrail_ref_options": deps.build_guardrail_ref_options(guardrail_rows)[1:],
                 "selected_guardrail_ref": selected_guardrail_ref,
+                "guardrail_editing": bool(str(guardrail_ref or "").strip()) and selected_guardrail_ref in guardrail_rows,   # alpha1173: editor only after an explicit pick
                 "selected_guardrail": selected_guardrail,
                 "guardrail_kind_options": [{"value": kind, "label": guardrail_kind_label(kind)} for kind in guardrail_kind_options()],
                 "guardrail_connection_kind_options": guardrail_connection_kind_options(),
@@ -200,6 +242,24 @@ def register_config_access_detail_routes(app: FastAPI, deps: ConfigAccessDetailR
             }
         )
         return context
+
+    def _api_access_context(settings: Any) -> dict[str, Any]:
+        """alpha1172: state of the API token for Settings. The plain token is handed out ONCE (take_pending) and never again."""
+        store = deps.get_secure_store() if deps.get_secure_store is not None else None
+        channel = getattr(getattr(settings, "channels", None), "api", None)
+        state = api_token.status(store, str(getattr(channel, "auth_token", "") or ""))
+
+        def _when(value: int) -> str:
+            return datetime.fromtimestamp(value).strftime("%d.%m.%Y %H:%M") if value else ""
+
+        return {
+            "enabled": bool(getattr(channel, "enabled", False)),
+            "source": state["source"],
+            "created": _when(state["created_at"]),
+            "last_used": _when(state["last_used_at"]),
+            "token": api_token.take_pending(store),
+            "can_regenerate": store is not None and state["source"] != "config",
+        }
 
     def _guardrail_test_reason_label(reason: str, *, lang: str | None = None) -> str:
         clean = str(reason or "").strip()
@@ -356,6 +416,96 @@ def register_config_access_detail_routes(app: FastAPI, deps: ConfigAccessDetailR
             context=context,
         )
 
+    @app.get("/config/security/api", response_class=HTMLResponse)
+    async def config_api_access_page(
+        request: Request, saved: int = 0, error: str = "", info: str = "",
+    ) -> HTMLResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        context = deps.build_config_page_context(
+            request, saved=saved, error=error, info=info,
+            logical_back_fallback=_config_ui_path("/config/access"),
+            page_return_to=_config_ui_path("/config/security/api"),
+            config_nav="access",
+            page_heading=deps.msg(lang, "API-Zugang", "API access"),
+        )
+        context["api_access"] = _api_access_context(deps.get_settings())
+        return deps.templates.TemplateResponse(
+            request=request,
+            name=_config_ui_template("config_api_access.html"),
+            context=context,
+        )
+
+    @app.get("/config/security/standard-guardrails", response_class=HTMLResponse)
+    async def config_standard_guardrails_page(
+        request: Request, saved: int = 0, error: str = "", info: str = "",
+    ) -> HTMLResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        context = deps.build_config_page_context(
+            request, saved=saved, error=error, info=info,
+            logical_back_fallback=_config_ui_path("/config/access"),
+            page_return_to=_config_ui_path("/config/security/standard-guardrails"),
+            config_nav="access",
+            page_heading=deps.msg(lang, "Standard-Guardrails", "Default guardrails"),
+        )
+        context.update({"standard_guardrails": _standard_guardrail_rows()})
+        return deps.templates.TemplateResponse(
+            request=request,
+            name=_config_ui_template("config_standard_guardrails.html"),
+            context=context,
+        )
+
+    @app.post("/config/security/standard-guardrails/save")
+    async def config_standard_guardrails_save(
+        request: Request,
+        rule_id: str = Form(...), enabled: str = Form("0"),
+        connection_exceptions: list[str] = Form(default=[]),
+        confirmation: str = Form(""), mode: str = Form("toggle"),
+        exception_ref: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        session = deps.get_auth_session_from_request(request) or {}
+        if str(session.get("role") or "").lower() != "admin":
+            return RedirectResponse("/config/security/standard-guardrails?error=admin_required", status_code=303)
+        if rule_id != "coding_agents_vibelab_only":
+            return RedirectResponse("/config/security/standard-guardrails?error=unknown_rule", status_code=303)
+        active = str(enabled).lower() in {"1", "true", "on", "yes"}
+        guardrail_row = _standard_guardrail_rows()[0]
+        allowed_connections = set(guardrail_row["connection_options"])
+        clean_exceptions = sorted({
+            clean for value in connection_exceptions
+            if (clean := deps.sanitize_connection_name(value)) in allowed_connections
+        })
+        current_exceptions = set(guardrail_row["connection_exceptions"])
+        clean_exception_ref = deps.sanitize_connection_name(exception_ref)
+        if mode == "add":
+            if clean_exception_ref not in allowed_connections:
+                return RedirectResponse("/config/security/standard-guardrails?error=unknown_connection", status_code=303)
+            clean_exceptions = sorted(current_exceptions | {clean_exception_ref})
+        elif mode == "remove":
+            clean_exceptions = sorted(current_exceptions - {clean_exception_ref})
+        weakening = not active or bool(clean_exceptions)
+        if weakening and confirmation.strip() != rule_id:
+            message = _config_access_text(
+                lang, "standard_guardrail_confirmation_mismatch", "Confirmation does not match."
+            )
+            return RedirectResponse(f"/config/security/standard-guardrails?error={quote_plus(message)}", status_code=303)
+        raw = deps.read_raw_config()
+        security = raw.setdefault("security", {})
+        if not isinstance(security, dict):
+            security = raw["security"] = {}
+        standard = security.setdefault("standard_guardrails", {})
+        if not isinstance(standard, dict):
+            standard = security["standard_guardrails"] = {}
+        standard[rule_id] = {"enabled": active, "connection_exceptions": clean_exceptions}
+        deps.write_raw_config(raw)
+        deps.reload_runtime()
+        _journal_standard_guardrail_change(
+            request,
+            f"{rule_id}: enabled={active}; exceptions={','.join(clean_exceptions) or '-'}",
+        )
+        info = deps.msg(lang, "Standard-Guardrail gespeichert.", "Default guardrail saved.")
+        return RedirectResponse(f"/config/security/standard-guardrails?saved=1&info={quote_plus(info)}", status_code=303)
+
     @app.post("/config/security/guardrails/draft", response_class=HTMLResponse)
     async def config_security_guardrail_draft(
         request: Request,
@@ -490,6 +640,15 @@ def register_config_access_detail_routes(app: FastAPI, deps: ConfigAccessDetailR
             error_de="Security-Einstellungen konnten nicht gespeichert werden.",
             error_en="Could not save security settings.",
         )
+
+    @app.post("/config/security/api-token/regenerate")
+    async def config_security_api_token_regenerate(request: Request) -> RedirectResponse:
+        store = deps.get_secure_store() if deps.get_secure_store is not None else None
+        channel = getattr(getattr(deps.get_settings(), "channels", None), "api", None)
+        if store is None or str(getattr(channel, "auth_token", "") or "").strip():
+            return RedirectResponse(url=_config_ui_query("/config/security/api", error=quote_plus(deps.msg(str(getattr(request.state, "lang", "de") or "de"), "Das API-Token kommt aus der Umgebung oder config.yaml und kann hier nicht erneuert werden.", "The API token comes from the environment or config.yaml and cannot be renewed here."))), status_code=303)
+        api_token.create_token(store)                       # the old token stops working at once; the new one shows once on the page
+        return RedirectResponse(url=_config_ui_path("/config/security/api"), status_code=303)
 
     @app.post("/config/security/guardrails/save")
     async def config_security_guardrail_save(

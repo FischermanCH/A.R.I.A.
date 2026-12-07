@@ -6,8 +6,8 @@
 {% set ops_logs_reset_path = module_route_path('ops_config_backup', '/config/logs/reset') %}
 {% set ops_logs_factory_reset_path = module_route_path('ops_config_backup', '/config/logs/factory-reset') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-logs-layout ui-clarity-stack">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <p class="ui-page-purpose">{{ tr(request, 'config_logs.page_purpose', 'Here you can configure diagnostic retention, clean up expired records, and deliberately reset local statistics or this instance.') }}</p>
 
   {% if pruned is not none %}

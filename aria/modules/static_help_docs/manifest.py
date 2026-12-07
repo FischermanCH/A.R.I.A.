@@ -85,7 +85,7 @@ MODULE_MANIFEST: dict[str, Any] = {
             "path": "docs/help/vibelab.md",
             "summary_i18n": "help.doc_vibelab_summary",
             "summary_default": "Coding, focused LLM chats and terminals in isolated project workspaces.",
-            "icon": "terminal",
+            "icon": "llm",
             "group": "using_aria",
         },
         {

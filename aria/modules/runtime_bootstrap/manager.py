@@ -174,10 +174,16 @@ class RuntimeManager:
             return self.set_startup_diagnostics(refreshed)
         return current
 
+    def reload_settings_only(self) -> Settings:
+        """Re-read config.yaml into the running bundle without rebuilding pipeline, LLM client or MCP (for UI-only changes such as the appearance)."""
+        new_settings = load_settings(self._config_path)
+        with self._lock:
+            self._bundle.settings = new_settings
+        return new_settings
+
     def reload_runtime(self) -> Settings:
         new_settings = load_settings(self._config_path)
         new_bundle = self._build_runtime_bundle(new_settings)
         with self._lock:
             self._bundle = new_bundle
-            self._startup_diagnostics = self.empty_startup_diagnostics()
         return new_settings

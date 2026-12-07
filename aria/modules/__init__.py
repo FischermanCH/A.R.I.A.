@@ -32,6 +32,7 @@ from aria.modules.read_model import (
     module_static_asset_path,
     module_static_asset_prefix_path,
     module_status_rows,
+    module_shell_slots,
     module_template_name,
 )
 from aria.modules.registry import MODULE_MANIFESTS, MODULE_MANIFEST_ISSUES, get_module_manifest
@@ -93,6 +94,7 @@ __all__ = [
     "module_static_asset_path",
     "module_static_asset_prefix_path",
     "module_status_rows",
+    "module_shell_slots",
     "module_template_name",
     "require_valid_module_registry",
     "validate_module_manifest",

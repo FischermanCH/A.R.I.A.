@@ -133,6 +133,19 @@ def register_activity_journal_routes(
         grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
         now_epoch = datetime.now(timezone.utc).timestamp()
         for row in rows:
+            outcome = str(row.get("outcome_phrase") or "")
+            compact_reason = outcome.lower().replace("_", "")
+            reason_key = {
+                "workerrestart": ("jobs_reason_worker_restart", "Unterbrochen: ARIA wurde neu gestartet"),
+                "stalepausedtimeout": ("jobs_reason_stale_paused_timeout", "Pausiert und nach Zeitablauf beendet"),
+            }.get(compact_reason)
+            row["technical_reason"] = outcome if reason_key or (outcome and outcome.replace("_", "").isalnum() and outcome.lower() == outcome) else ""
+            if reason_key:
+                row["outcome_phrase"] = _text(request, reason_key[0], reason_key[1])
+            elif row["technical_reason"]:
+                row["outcome_phrase"] = _text(request, "jobs_reason_unknown", "Der Auftrag wurde aus einem technischen Grund beendet")
+            if row["technical_reason"]:
+                row["detail_rows"] = [(_text(request, "technical_reason", "Technischer Grund"), row["technical_reason"])]
             local = display_datetime(row["finished_at"], timezone_name)
             row["finished_time"] = local.strftime("%H:%M")
             elapsed = max(0, int(now_epoch - float(row["finished_at"])))
@@ -145,7 +158,7 @@ def register_activity_journal_routes(
             else:
                 row["finished_relative"] = _text(request, "time_days_ago", "vor {count} Tagen", count=elapsed // 86400)
             confirmations = dict(row.get("confirmations") or {})
-            row["detail_rows"] = []
+            row.setdefault("detail_rows", [])
             if sum(int(confirmations.get(key, 0) or 0) for key in ("asked", "approved", "rejected")):
                 row["detail_rows"].append((
                     _text(request, "confirmations", "Confirmations"),

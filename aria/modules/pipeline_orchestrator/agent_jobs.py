@@ -69,6 +69,7 @@ class AgentJobRecord:
     connection_kinds: tuple[str, ...] = ()
     connection_refs: tuple[str, ...] = ()
     mcp_servers: tuple[str, ...] = ()
+    delivery_context: dict[str, str] | None = None
 
     def as_dict(self, *, recent_steps: int = 8) -> dict[str, Any]:
         usage = dict(self.usage or {})
@@ -97,6 +98,7 @@ class AgentJobRecord:
             "pause_reason": self.pause_reason,
             "event_key": self.event_key,
             "usage": usage,
+            "delivery_context": dict(self.delivery_context or {}),
         }
 
 
@@ -155,6 +157,7 @@ class AgentJobStore:
                     ,connection_kinds TEXT NOT NULL DEFAULT '[]'
                     ,connection_refs TEXT NOT NULL DEFAULT '[]'
                     ,mcp_servers TEXT NOT NULL DEFAULT '[]'
+                    ,delivery_context TEXT NOT NULL DEFAULT '{}'
                 )
                 """
             )
@@ -222,6 +225,10 @@ class AgentJobStore:
                     connection.execute(
                         f"ALTER TABLE agent_jobs ADD COLUMN {column} TEXT NOT NULL DEFAULT '[]'"
                     )
+            if "delivery_context" not in columns:
+                connection.execute(
+                    "ALTER TABLE agent_jobs ADD COLUMN delivery_context TEXT NOT NULL DEFAULT '{}'"
+                )
             connection.execute(
                 "UPDATE agent_jobs SET pause_event_key=(CASE WHEN pause_reason='budget_reached' "
                 "THEN 'budget_paused#' ELSE 'paused#' END) || MAX(1,pause_count) "
@@ -286,16 +293,25 @@ class AgentJobStore:
 
     def create(
         self, *, job_id: str, user_id: str, goal: str, status: str = "detached",
-        worker_id: str = "", now: float | None = None,
+        worker_id: str = "", delivery_context: dict[str, object] | None = None,
+        now: float | None = None,
     ) -> AgentJobRecord:
         if status not in _JOB_STATUSES:
             raise ValueError("invalid_agent_job_status")
         timestamp = float(time.time() if now is None else now)
         with self._lock, self._connect() as connection:
             connection.execute(
-                "INSERT INTO agent_jobs(job_id,user_id,goal,status,step_log,result,created_at,updated_at,worker_id) "
-                "VALUES(?,?,?,?,?,?,?,?,?)",
-                (str(job_id), str(user_id), _bounded(goal, _GOAL_LIMIT), status, "[]", "", timestamp, timestamp, str(worker_id)),
+                "INSERT INTO agent_jobs(job_id,user_id,goal,status,step_log,result,created_at,updated_at,worker_id,delivery_context) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    str(job_id), str(user_id), _bounded(goal, _GOAL_LIMIT), status,
+                    "[]", "", timestamp, timestamp, str(worker_id),
+                    json.dumps({
+                        key: _bounded(value, 160)
+                        for key, value in dict(delivery_context or {}).items()
+                        if key in {"source_surface", "project_id", "pane_id", "chat_id"} and str(value or "").strip()
+                    }, ensure_ascii=True, separators=(",", ":")),
+                ),
             )
         self.enforce_user_cap(str(user_id))
         record = self.get(job_id)
@@ -405,6 +421,20 @@ class AgentJobStore:
                     str(job_id),
                 ),
             )
+
+    def set_detached(
+        self, job_id: str, *, user_id: str, now: float | None = None,
+    ) -> bool:
+        """Atomically mark one owner-scoped running job as detached."""
+
+        timestamp = float(time.time() if now is None else now)
+        with self._lock, self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE agent_jobs SET status='detached',updated_at=? "
+                "WHERE job_id=? AND user_id=? AND status='running'",
+                (timestamp, str(job_id), str(user_id)),
+            )
+        return int(cursor.rowcount or 0) == 1
 
     def set_terminal(
         self, job_id: str, *, status: str, result: str, warning: str = "",
@@ -1152,6 +1182,15 @@ class AgentJobStore:
             usage = {}
         if not isinstance(usage, dict):
             usage = {}
+        try:
+            delivery_context = (
+                json.loads(str(row["delivery_context"] or "{}"))
+                if "delivery_context" in row.keys() else {}
+            )
+        except (TypeError, ValueError, json.JSONDecodeError):
+            delivery_context = {}
+        if not isinstance(delivery_context, dict):
+            delivery_context = {}
         def tuple_field(name: str) -> tuple[str, ...]:
             try:
                 value = json.loads(str(row[name] or "[]")) if name in row.keys() else []
@@ -1191,4 +1230,9 @@ class AgentJobStore:
             connection_kinds=tuple_field("connection_kinds"),
             connection_refs=tuple_field("connection_refs"),
             mcp_servers=tuple_field("mcp_servers"),
+            delivery_context={
+                key: _bounded(value, 160)
+                for key, value in delivery_context.items()
+                if key in {"source_surface", "project_id", "pane_id", "chat_id"} and str(value or "").strip()
+            },
         )

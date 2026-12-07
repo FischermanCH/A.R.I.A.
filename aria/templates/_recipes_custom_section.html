@@ -41,7 +41,7 @@
           {% if row.enabled %}checked{% endif %}
           {% if request.state.auth_role != "admin" %}disabled{% endif %}
         >
-        {{ row.title }} {{ tr(request, 'recipes.enable', 'aktivieren') }}
+        {{ tr(request, 'recipes.enable_named', '{name} aktivieren').replace('{name}', row.title) }}
       </label>
       <details class="skill-details">
         <summary>{{ tr(request, 'recipes.details', 'Details') }}</summary>

@@ -23,6 +23,7 @@ RuntimePreflightGetter = Callable[[], Awaitable[dict[str, Any]]]
 UpdateFinishedChecker = Callable[[Request, dict[str, Any]], bool]
 ReleaseMetaReader = Callable[[Path], dict[str, Any]]
 UpdateStatusGetter = Callable[[str], dict[str, Any]]
+ManualUpdateChecker = Callable[[str], dict[str, Any]]
 UpdateHelperConfigResolver = Callable[..., Any]
 UpdateHelperStatusFetcher = Callable[..., dict[str, Any]]
 UpdateHelperRunTrigger = Callable[[Any], dict[str, Any]]
@@ -46,6 +47,7 @@ class SystemUpdateRouteDeps:
     fetch_update_helper_status: UpdateHelperStatusFetcher
     trigger_update_helper_run: UpdateHelperRunTrigger
     helper_status_visual: HelperStatusVisualResolver
+    manual_update_check: ManualUpdateChecker = lambda current_label: {}  # cache-only default for legacy wiring
 
 
 def register_system_update_routes(app: FastAPI, deps: SystemUpdateRouteDeps) -> None:
@@ -114,6 +116,7 @@ def register_system_update_routes(app: FastAPI, deps: SystemUpdateRouteDeps) -> 
             "run": _release_update_route("/updates/run"),
             "status": _release_update_route("/updates/status"),
             "relogin_updates": f"{relogin_path}?next={quote_plus(updates_path)}",
+            "check": _release_update_route("/updates/check"),
         }
 
     def _build_update_control_payload(request: Request) -> dict[str, Any]:
@@ -246,6 +249,15 @@ def register_system_update_routes(app: FastAPI, deps: SystemUpdateRouteDeps) -> 
         if auth_role != "admin":
             return RedirectResponse(url=_release_update_route("/updates"), status_code=303)
         return _render_updates_running_page(request)
+
+    @app.post("/updates/check")
+    async def check_updates_now(request: Request) -> RedirectResponse:
+        if str(getattr(request.state, "auth_role", "") or "").strip().lower() != "admin":
+            return RedirectResponse(url=_release_update_query("/updates", error="no_admin"), status_code=303)
+        release_meta = dict(getattr(request.state, "release_meta", {}) or deps.read_release_meta(deps.base_dir))
+        status = deps.manual_update_check(str(release_meta.get("label", "") or ""))
+        notice = str(status.get("manual_notice", "") or "check_completed")
+        return RedirectResponse(url=_release_update_query("/updates", notice=notice), status_code=303)
 
     @app.get("/updates/relogin")
     async def updates_relogin(request: Request, next: str = "/updates") -> RedirectResponse:  # noqa: A002

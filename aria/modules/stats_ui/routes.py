@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.responses import JSONResponse
 from fastapi.responses import RedirectResponse
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
@@ -44,6 +45,7 @@ from aria.modules.system_diagnostics.qdrant_collection_classifier import is_reci
 from aria.modules.system_diagnostics.qdrant_storage import build_qdrant_storage_warning
 from aria.modules.system_diagnostics.qdrant_storage import list_local_qdrant_collection_names
 from aria.modules.system_diagnostics.qdrant_storage import resolve_qdrant_storage_path
+from aria.modules.model_usage_observability.month_cost import month_cost_summary, month_zone
 from aria.modules.release_update.release_meta import read_release_meta
 from aria.modules.connection_routing.admin import build_connection_routing_index_status
 from aria.modules.integration_support.runtime_endpoint import resolve_runtime_url
@@ -64,6 +66,7 @@ from aria.modules.stats_ui.overview import (
     format_local_time,
     format_relative_time,
 )
+from aria.modules.vibelab.store import VibeLabStore
 
 
 _STATS_PROCESS_STARTED_AT = datetime.now(timezone.utc).isoformat()
@@ -886,7 +889,7 @@ def _stats_check_row(
     action: object = "",
 ) -> dict[str, Any]:
     normalized = str(status or "warn").strip().lower()
-    if normalized not in {"ok", "warn", "error"}:
+    if normalized not in {"ok", "neutral", "warn", "error"}:
         normalized = "warn"
     if stale and normalized == "ok":
         normalized = "warn"
@@ -1300,7 +1303,20 @@ def _build_stats_check_blocks(
         _stats_check_row(
             key="pricing", name=_stats_route_text(language, "check_pricing", "Pricing coverage"),
             status="warn" if bool(pricing_meta.get("has_unpriced_usage")) or bool(model_gateway.get("native_search_unpriced_requests")) else "ok",
-            summary=f"Chat {pricing_meta.get('priced_seen_chat_count', 0)}/{pricing_meta.get('chat_seen_count', 0)} · Embedding {pricing_meta.get('priced_seen_embedding_count', 0)}/{pricing_meta.get('embedding_seen_count', 0)}",
+            summary=(
+                _stats_route_text(
+                    language,
+                    "check_pricing_with_unpriced_searches",
+                    "Chat {chat_priced}/{chat_seen} · Embedding {embedding_priced}/{embedding_seen} · {searches} web searches without a price",
+                    chat_priced=pricing_meta.get("priced_seen_chat_count", 0),
+                    chat_seen=pricing_meta.get("chat_seen_count", 0),
+                    embedding_priced=pricing_meta.get("priced_seen_embedding_count", 0),
+                    embedding_seen=pricing_meta.get("embedding_seen_count", 0),
+                    searches=model_gateway.get("native_search_unpriced_requests", 0),
+                )
+                if bool(model_gateway.get("native_search_unpriced_requests"))
+                else f"Chat {pricing_meta.get('priced_seen_chat_count', 0)}/{pricing_meta.get('chat_seen_count', 0)} · Embedding {pricing_meta.get('priced_seen_embedding_count', 0)}/{pricing_meta.get('embedding_seen_count', 0)}"
+            ),
             url="#stats-pricing-details",
             action=_stats_route_text(language, "check_open_pricing", "Open prices"),
         ),
@@ -1318,7 +1334,7 @@ def _build_stats_check_blocks(
         ),
         _stats_check_row(
             key="routing_index", name=_stats_route_text(language, "check_routing_index", "Routing index"),
-            status=memory_status,
+            status="neutral",
             summary=_stats_route_text(
                 language,
                 "check_live_on_expand",
@@ -1329,7 +1345,7 @@ def _build_stats_check_blocks(
         ),
         _stats_check_row(
             key="recipe_memory", name=_stats_route_text(language, "check_recipe_memory", "Recipe memory"),
-            status=memory_status,
+            status="neutral",
             summary=_stats_route_text(
                 language,
                 "check_live_on_expand",
@@ -1402,7 +1418,7 @@ def _build_stats_health_summary(
             }
         )
     for row in rows:
-        if row.get("status") == "ok":
+        if row.get("status") in {"ok", "neutral"}:
             continue
         if row.get("key") == "connections" and cached_connection_issues:
             continue
@@ -2423,6 +2439,11 @@ def _build_preflight_meta(
             f"Qdrant erreichbar ({int(row.get('collection_count', 0) or 0)} Collections).",
             f"Qdrant reachable ({int(row.get('collection_count', 0) or 0)} collections).",
         ),
+        "qdrant_storage_warning": lambda row: _pick_text(
+            language,
+            "Qdrant erreichbar, aber gespeicherte Collections fehlen in der API.",
+            "Qdrant reachable, but stored collections are missing from the API.",
+        ),
         "qdrant_error": lambda row: _pick_text(language, "Qdrant nicht erreichbar.", "Qdrant unavailable."),
         "llm_ok": lambda row: _pick_text(language, "LLM erreichbar.", "LLM reachable."),
         "llm_empty": lambda row: _pick_text(language, "LLM antwortet leer.", "LLM responded empty."),
@@ -2914,8 +2935,72 @@ def register_stats_routes(
             status_code=303,
         )
 
+    @app.get("/stats/month-cost.json")
+    async def stats_month_cost(request: Request) -> JSONResponse:
+        """API spend of the running calendar month from ARIA's own usage log (the header chip). Admin only, like /stats."""
+        if not bool(getattr(getattr(request, "state", object()), "can_access_advanced_config", False)):
+            return JSONResponse({"ok": False}, status_code=403)
+        settings = get_settings()
+        summary = await month_cost_summary(get_pipeline().token_tracker, month_zone(request_display_timezone(request, settings)))
+        try:
+            limit = max(0.0, float(getattr(settings.ui, "monthly_cost_limit_usd", 0.0) or 0.0))
+        except (TypeError, ValueError):
+            limit = 0.0
+        return JSONResponse({"ok": True, "month": summary["month"], "cost_usd": summary["cost_usd"], "priced_requests": summary["priced_requests"], "limit_usd": limit})
+
     @app.get("/stats/blocks/{block_id}", response_class=HTMLResponse)
     async def stats_check_block_fragment(request: Request, block_id: str) -> HTMLResponse:
+        if block_id == "coding-agents":
+            language = str(getattr(getattr(request, "state", object()), "lang", "de") or "de")
+            try:
+                store = VibeLabStore(_project_root() / "data" / "modules" / "vibelab" / "vibelab.sqlite3")
+                summary = store.coding_agent_cost_stats(get_username_from_request(request))
+                display_zone = request_display_timezone(request, get_settings())
+                weekdays = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+                for quota in summary.get("quotas", ()):
+                    primary = dict(quota.get("primary") or {})
+                    reset_at = float(primary.get("resetsAt") or 0)
+                    minutes = int(primary.get("windowDurationMins") or 0)
+                    english = language.lower().startswith("en")
+                    quota["type_label"] = str(quota.get("agent_type") or "").capitalize() or "Agent"
+                    # Codex reports a weekly window, Claude a 5-hour one (plus the week): name the window instead of assuming "week".
+                    if 0 < minutes < 2880:
+                        quota["window_label"] = f"{max(1, round(minutes / 60))} h"
+                    else:
+                        quota["window_label"] = "Week" if english else "Woche"
+                    if reset_at > 0:
+                        reset = datetime.fromtimestamp(reset_at, tz=ZoneInfo(display_zone))
+                        seconds_left = max(0.0, reset_at - time.time())
+                        primary["reset_absolute"] = f"{weekdays[reset.weekday()]} {reset:%d.%m., %H:%M}"
+                        if reset_at <= time.time():
+                            # The window rolled over after this snapshot: the percentage is from a finished period.
+                            quota["stale"] = True
+                            captured = float(quota.get("capturedAt") or 0)
+                            age_seconds = max(0.0, time.time() - captured) if captured > 0 else 0.0
+                            if age_seconds >= 172800:
+                                age = _stats_route_text(language, "age_days", "{n} days", n=int(age_seconds // 86400))
+                            elif age_seconds >= 5400:
+                                age = _stats_route_text(language, "age_hours", "{n} h", n=int(age_seconds // 3600))
+                            else:
+                                age = _stats_route_text(language, "age_minutes", "{n} min", n=max(1, int(age_seconds // 60)))
+                            primary["reset_relative"] = (
+                                _stats_route_text(language, "quota_stale_reading", "reading {age} old · window has since reset", age=age)
+                                if captured > 0 else _stats_route_text(language, "quota_no_reading", "no current reading")
+                            )
+                        elif seconds_left < 86400:
+                            hours_left = max(1, int((seconds_left + 3599) // 3600))
+                            primary["reset_relative"] = f"in {hours_left} h" if english else f"in {hours_left} Std."
+                        else:
+                            remaining_days = int((seconds_left + 86399) // 86400)
+                            primary["reset_relative"] = (f"in {remaining_days} day" + ("s" if remaining_days != 1 else "")) if english else (f"in {remaining_days} Tag" + ("en" if remaining_days != 1 else ""))
+                    quota["primary"] = primary
+            except Exception as exc:
+                message = "Coding-Agent-Kosten konnten nicht geladen werden."
+                return HTMLResponse(f'<p class="alert err">{message} {type(exc).__name__}</p>', status_code=200)
+            return templates.TemplateResponse(
+                request=request, name=_stats_ui_template("_stats_coding_agent_costs.html"),
+                context={"coding_agent_costs": summary, "format_cost": lambda value: format_currency(value, language)},
+            )
         if block_id not in {"startup", "runtime", "operations"}:
             raise HTTPException(status_code=404, detail="Unknown stats block")
 
@@ -3092,6 +3177,7 @@ def register_stats_routes(
                 'cost_svg_description': build_cost_svg_description(usage_overview, language),
                 'format_integer': lambda value: format_integer(value, language),
                 'release_meta': release_meta,
+                'update_status': update_status,
                 'reset_done': reset_done,
                 'reset_archive': reset_archive,
                 'reset_error': reset_error,

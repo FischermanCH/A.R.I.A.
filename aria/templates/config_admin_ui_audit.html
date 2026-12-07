@@ -1,11 +1,19 @@
 {% extends "page_types/detail_page.html" %}
 {% block page_body %}
 <main class="config-layout config-domain-layout config-domain-surface-layout ui-audit-layout">
-  {% include "_admin_section_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
 
+  <section class="config-card floating-card config-domain-section" data-viewport-diagnostics>
+    <div class="section-heading"><div><p class="eyebrow">Viewport</p><h2>Live-Werte</h2></div><button type="button" class="ui-secondary-action" data-copy-viewport>Kopieren</button></div>
+    <dl class="viewport-live-values" data-viewport-values aria-live="polite"></dl>
+    {% if viewport_only %}<div class="button-row" aria-label="Viewport variants">{% for variant in ['A','B','C','D'] %}<button type="button" class="ui-secondary-action" data-viewport-variant="{{ variant }}">{{ variant }}</button>{% endfor %}<button type="button" class="ui-primary-action" data-adopt-viewport-variant>{{ tr(request, 'diagnostics.viewport.adopt', 'Übernehmen') }}</button></div><p data-viewport-selection-status aria-live="polite"></p>{% endif %}
+  </section>
+
+  {% if not viewport_only %}
   <form method="post" action="{{ module_route_path('config_ui', '/config/admin/ui-audit/save-all') }}">
   <section class="config-card floating-card config-domain-section ui-audit-toolbar">
+    <div class="section-heading"><div><p class="eyebrow">{{ tr(request, 'config_ui_audit.subtitle', 'Inventory and tag the registered user-facing UI routes.') }}</p><h2>{{ tr(request, 'config_ui_audit.title', 'UI route audit') }}</h2></div></div>
     <div class="ui-audit-controls">
       <label>
         <span>{{ tr(request, 'config_ui_audit.search', 'Search routes') }}</span>
@@ -38,7 +46,7 @@
     <div class="section-heading">
       <div>
         <p class="eyebrow">{{ tr(request, 'config_ui_audit.nav_area', 'Navigation area') }}</p>
-        <h2>{{ section }}</h2>
+        <h2>{{ tr(request, 'config_ui_audit.nav_section_' ~ section, section) }}</h2>
       </div>
     </div>
     <div class="ui-audit-list">
@@ -46,7 +54,7 @@
       <div class="ui-audit-row" data-audit-row data-status="{{ row.status }}" data-route-key="{{ row.key }}"
            data-search-base="{{ row.method }} {{ row.path }} {{ row.owner_module }} {{ row.nav_parent }}">
         <input type="hidden" name="route_key" value="{{ row.key }}">
-        <div class="ui-audit-route" data-ui-product-name>
+        <div class="ui-audit-route" data-ui-product-name data-ui-technical-content>
           <a href="{{ row.path }}" target="_blank" rel="noopener"><code>{{ row.method }} {{ row.path }}</code></a>
           <span>{{ row.owner_module }}</span>
         </div>
@@ -73,13 +81,54 @@
   </section>
   {% endfor %}
   </form>
+  {% endif %}
 </main>
 
 <script>
   (function () {
+    const viewportOutput = document.querySelector("[data-viewport-values]");
+    function viewportRows() {
+      const vv = window.visualViewport;
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+      document.body.appendChild(probe); const safe = getComputedStyle(probe); const frame = document.querySelector(".app-shell"); const composer = document.querySelector(".chat-form,.vibelab-composer");
+      let previousComposerBottom = "—"; try { previousComposerBottom = sessionStorage.getItem("aria:viewport:composer-bottom") || "—"; } catch (_) { /* optional diagnostic context */ }
+      const rows = [
+        ["innerWidth / innerHeight", `${innerWidth} / ${innerHeight}`],
+        ["visualViewport w / h / top", `${vv?.width ?? "—"} / ${vv?.height ?? "—"} / ${vv?.offsetTop ?? "—"}`],
+        ["screen width / height", `${screen.width} / ${screen.height}`],
+        ["clientHeight", document.documentElement.clientHeight],
+        ["standalone media / navigator", `${matchMedia("(display-mode: standalone)").matches} / ${window.navigator.standalone ?? false}`],
+        ["safe-area top / right / bottom / left", `${safe.paddingTop} / ${safe.paddingRight} / ${safe.paddingBottom} / ${safe.paddingLeft}`],
+        ["--app-vh", getComputedStyle(document.documentElement).getPropertyValue("--app-vh").trim()],
+        ["frame bottom", frame?.getBoundingClientRect().bottom ?? "—"],
+        ["composer bottom", composer?.getBoundingClientRect().bottom ?? previousComposerBottom],
+        ["band", Math.max(0, screen.height - innerHeight)],
+        ["device class", document.documentElement.dataset.ariaDevice || "—"],
+        ["userAgent", navigator.userAgent],
+      ]; probe.remove(); return rows;
+    }
+    function viewportSnapshot(){ return viewportRows().map(([key,value])=>`${key}: ${value}`).join("\n"); }
+    function refreshViewport(){
+      if(!viewportOutput)return;
+      viewportOutput.replaceChildren(...viewportRows().map(([key,value])=>{
+        const row=document.createElement("div");row.dataset.viewportRow="";
+        const name=document.createElement("dt");name.dataset.viewportKey="";name.textContent=key;
+        const content=document.createElement("dd");content.dataset.viewportValue="";content.textContent=String(value);
+        row.append(name,content);return row;
+      }));
+    }
+    refreshViewport(); window.addEventListener("aria:viewport",refreshViewport); window.visualViewport?.addEventListener("resize",refreshViewport); window.visualViewport?.addEventListener("scroll",refreshViewport); window.addEventListener("resize",refreshViewport);
+    document.querySelector("[data-copy-viewport]")?.addEventListener("click",event=>void window.ariaCopyText(viewportSnapshot(),event.currentTarget));
+    let selectedVariant = localStorage.getItem("aria:viewport:variant") || "A";
+    const applyVariant = variant => { selectedVariant=variant;localStorage.setItem("aria:viewport:variant",variant);document.documentElement.dataset.ariaViewportVariant=variant; };
+    applyVariant(selectedVariant);
+    document.querySelectorAll("[data-viewport-variant]").forEach(button=>button.addEventListener("click",()=>applyVariant(button.dataset.viewportVariant)));
+    document.querySelector("[data-adopt-viewport-variant]")?.addEventListener("click",async()=>{const data=new FormData();data.set("variant",selectedVariant);data.set("readout",viewportSnapshot());const response=await fetch("/diagnostics/viewport/selection",{method:"POST",body:data,headers:{"X-CSRF-Token":document.querySelector('meta[name="csrf-token"]')?.content||""}});if(response.ok)document.querySelector("[data-viewport-selection-status]").textContent="Server-Log gespeichert";});
     const rows = Array.from(document.querySelectorAll("[data-audit-row]"));
     const search = document.getElementById("ui-audit-search");
     const statusFilter = document.getElementById("ui-audit-status-filter");
+    if (!search || !statusFilter) return;
 
     function refresh() {
       const query = (search.value || "").trim().toLowerCase();

@@ -1,0 +1,156 @@
+{% extends "page_types/detail_page.html" if project else "page_types/create_page.html" %}
+{% from "_vibelab_info.html" import info_popover with context %}
+{% set v = form_values or {} %}
+{% block page_header %}
+<section class="config-card connection-overview-shell"><header class="connection-overview-header">
+  <div><h1>{{ title }}</h1><p class="ui-page-purpose connection-page-purpose">{{ tr(request, 'vibelab.project_form.subtitle', 'SSH host, project folder and upload capacity.') }}</p></div>
+  <a class="button-like ui-secondary-action" data-ui-back-link="true" href="/vibelab/projects">{{ tr(request, 'vibelab.back_projects', 'Back to projects') }}</a>
+</header>{% include "_vibelab_tabs.html" %}{% if info %}<div class="alert ok">{{ info }}</div>{% endif %}{% if error %}<div class="alert err">{{ error }}</div>{% endif %}</section>
+{% endblock %}
+{% block page_body %}
+<main class="config-layout config-domain-layout vibelab-management-layout">
+  {% if project and is_admin %}
+  <section class="config-card config-domain-section ui-settings-section vibelab-attached-agents" data-ui-pattern="settings">
+    <div class="vibelab-title-row"><h3>{{ tr(request, 'vibelab.agents.attached', 'Attached coding agents') }}</h3>{{ info_popover(request, tr(request, 'vibelab.agents.attached_hint', 'This project (folder and SSH host) can run several coding agents. Each window chooses which one it uses.') ~ ' ' ~ tr(request, 'vibelab.agents.per_agent_hint', 'Set what each agent may do; each level includes the lower ones. The hard safety floor and confirmation always apply.')) }}</div>
+    <ul class="vibelab-attached-agent-list">
+      {% for a in project.agents %}
+      {% set is_default = a.coding_agent_ref == project.coding_agent_ref %}{% set login = (a.capability_snapshot.login_status or '') %}
+      <li class="vibelab-agent-card{% if is_default %} is-default{% endif %}" data-vibelab-agent-card="{{ a.coding_agent_ref }}">
+        <div class="vibelab-agent-card-head">
+          <strong class="vibelab-agent-name">{{ a.coding_agent_ref }}</strong>
+          <span class="vibelab-agent-chip">{{ a.type_label }}</span>
+          {% if is_default %}<span class="vibelab-agent-chip is-default">{{ tr(request, 'vibelab.agents.primary', 'default') }}</span>{% endif %}
+          <span class="vibelab-agent-chip {% if login == 'ready' %}is-ok{% elif login %}is-warn{% endif %}" data-vibelab-agent-status="{{ login or 'unknown' }}">{% if login == 'ready' %}{{ tr(request, 'vibelab.agents.status_ready', 'ready') }}{% elif login %}{{ tr(request, 'vibelab.agents.status_not_ready', 'not ready') }}{% else %}{{ tr(request, 'vibelab.agents.status_unknown', 'not checked') }}{% endif %}</span>
+          {% if project.agents|length > 1 %}<span class="vibelab-agent-card-actions">{% if not is_default %}<form method="post" action="/vibelab/projects/{{ project.project_id }}/agents/detach"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="coding_agent_ref" value="{{ a.coding_agent_ref }}"><button type="submit" class="ui-danger-action">{{ tr(request, 'vibelab.agents.detach', 'Detach from project') }}</button></form>{% else %}<small class="field-help">{{ tr(request, 'vibelab.agents.default_keep_hint', 'Pick another default first') }}</small>{% endif %}</span>{% endif %}
+        </div>
+        {% if login and login != 'ready' %}<p class="vibelab-agent-warning">{{ tr(request, 'vibelab.agents.not_ready_hint', 'Not found or not logged in on the host.') }}</p>{% endif %}
+        <p class="vibelab-agent-meta">{{ a.ssh_host or a.ssh_ref }}{% if a.capability_snapshot.version %} · {{ a.capability_snapshot.version }}{% endif %}{% if a.quota_label %} · {{ a.quota_label }}{% endif %}</p>
+        <form method="post" action="/vibelab/projects/{{ project.project_id }}/agents/settings" class="vibelab-agent-settings-form">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+          <input type="hidden" name="coding_agent_ref" value="{{ a.coding_agent_ref }}">
+          <label>{{ tr(request, 'vibelab.field.autonomy', 'Autonomy') }}
+            <select name="autonomy"><option value="L0" {% if not a.autonomy or a.autonomy == 'L0' %}selected{% endif %}>L0 · {{ tr(request, 'vibelab.autonomy.l0', 'every action asks first') }}</option><option value="L1" {% if a.autonomy == 'L1' %}selected{% endif %}>L1 · {{ tr(request, 'vibelab.autonomy.l1', 'reading inside the working copy is allowed, everything else asks') }}</option><option value="L2" {% if a.autonomy == 'L2' %}selected{% endif %}>L2 · {{ tr(request, 'vibelab.autonomy.l2', 'edit files inside the working copy without asking') }}</option><option value="L3" {% if a.autonomy == 'L3' %}selected{% endif %}>L3 · {{ tr(request, 'vibelab.autonomy.l3', 'commands without asking (not sandboxed)') }}</option></select>
+          </label>
+          {% set sandbox_state = a.capability_snapshot.sandbox if a.capability_snapshot else '' %}
+          <label>{{ tr(request, 'vibelab.sandbox.field', 'Protection for L3') }}
+            <select name="sandbox" data-vibelab-sandbox-select data-sandbox-was="{{ a.sandbox or 'auto' }}"><option value="auto" {% if (a.sandbox or 'auto') != 'off' %}selected{% endif %}>{{ tr(request, 'vibelab.sandbox.auto', 'Sandboxed (recommended)') }}</option><option value="off" {% if a.sandbox == 'off' %}selected{% endif %}>{{ tr(request, 'vibelab.sandbox.off', 'Without sandbox') }}</option></select>
+          </label>
+          <p class="vibelab-agent-meta vibelab-sandbox-status" data-vibelab-sandbox-status="{{ 'off' if a.sandbox == 'off' else (sandbox_state or 'unknown') }}">{% if a.sandbox == 'off' %}{{ tr(request, 'vibelab.sandbox.status_off', 'L3 runs without protection: commands can write wherever your user on the host can write.') }}{% elif sandbox_state == 'ok' %}{{ tr(request, 'vibelab.sandbox.status_ok', 'Protection ready (bubblewrap). L3 can only write the working copy, its own agent files and the additional paths below; SSH keys and cloud credentials are hidden.') }}{% elif sandbox_state == 'missing' %}{{ tr(request, 'vibelab.sandbox.status_missing', 'bubblewrap is not installed on the host. L3 runs are refused until you install it (for example sudo apt install bubblewrap) and test the agent again, or switch the protection off.') }}{% elif sandbox_state == 'blocked' %}{{ tr(request, 'vibelab.sandbox.status_blocked', 'bubblewrap is installed but may not start here (user namespaces are blocked). L3 runs are refused until that is fixed, or switch the protection off.') }}{% else %}{{ tr(request, 'vibelab.sandbox.status_unknown', 'Not checked yet. ARIA checks the host at the first L3 run, or when you test the agent.') }}{% endif %}</p>
+          <label>{{ tr(request, 'vibelab.sandbox.paths', 'Additional writable paths for L3 (one per line)') }}
+            <textarea name="sandbox_extra_rw" rows="2" maxlength="2000" placeholder="/home/user/project/node_modules">{{ a.sandbox_extra_rw or '' }}</textarea>
+            <small class="field-help">{{ tr(request, 'vibelab.sandbox.paths_help', 'Only needed when a tool must write outside the working copy, for example the target of a node_modules link.') }}</small>
+          </label>
+          <input type="hidden" name="confirm_sandbox_off" value="">
+          <label>{{ tr(request, 'vibelab.agents.model', 'Model') }}
+            <input name="default_model" maxlength="160" value="{{ a.default_model or '' }}" placeholder="{{ tr(request, 'vibelab.agents.effort_default', 'Default') }}">
+          </label>
+          <label>{{ tr(request, 'vibelab.agents.effort', 'Reasoning effort') }}
+            <select name="default_effort"><option value="">{{ tr(request, 'vibelab.agents.effort_default', 'Default') }}</option>{% for value in ['minimal','low','medium','high','xhigh'] %}<option value="{{ value }}" {% if a.default_effort == value %}selected{% endif %}>{{ tr(request, 'vibelab.effort.' ~ value, value) }}</option>{% endfor %}</select>
+          </label>
+          <button type="submit" class="ui-secondary-action">{{ tr(request, 'vibelab.agents.save_settings', 'Save settings') }}</button>
+        </form>
+      </li>
+      {% else %}<li class="hint-text">{{ tr(request, 'vibelab.agents.none_attached', 'No coding agent attached yet. Add one below.') }}</li>{% endfor %}
+    </ul>
+    {% set attached_refs = project.agents|map(attribute='coding_agent_ref')|list %}{% set attachable = coding_agents|rejectattr('ref','in', attached_refs)|list %}{% if project.ssh_ref %}{% set attachable = attachable|selectattr('ssh_ref','equalto', project.ssh_ref)|list %}{% endif %}
+    {% if attachable %}<form method="post" action="/vibelab/projects/{{ project.project_id }}/agents/attach" class="vibelab-attach-agent-form"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><label class="sr-only" for="attach-agent-{{ project.project_id }}">{{ tr(request, 'vibelab.agents.attach', 'Attach agent') }}</label><select id="attach-agent-{{ project.project_id }}" name="coding_agent_ref">{% for agent in attachable %}<option value="{{ agent.ref }}">{{ agent.display_label }}</option>{% endfor %}</select><button type="submit" class="ui-primary-action">{{ tr(request, 'vibelab.agents.attach', 'Attach agent') }}</button></form>{% endif %}
+    {% set attached_types = project.agents|map(attribute='agent_type')|list %}{% set addable_types = [('codex','Codex'),('claude','Claude Code')]|rejectattr(0,'in',attached_types)|list %}
+    {% if project.ssh_ref and addable_types %}
+    <form method="post" action="/vibelab/projects/{{ project.project_id }}/agents/add" class="vibelab-add-agent-form vibelab-agent-card is-add" data-vibelab-add-agent>
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+      <div class="vibelab-title-row"><h4>{{ tr(request, 'vibelab.agents.add_title', 'Add a coding agent') }}</h4>{{ info_popover(request, tr(request, 'vibelab.agents.add_hint', 'The agent runs on this project\u2019s SSH connection. Pick the type; the path is optional.')) }}</div>
+      <label>{{ tr(request, 'vibelab.field.agent_type', 'Agent type') }}
+        <select name="agent_type">{% for value,label in addable_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label>{{ tr(request, 'vibelab.agents.add_binary', 'Program path (optional)') }}
+        <input name="binary_path" maxlength="300" placeholder="codex / claude">
+      </label>
+      <button type="submit" class="ui-primary-action">{{ tr(request, 'vibelab.agents.add_button', 'Add agent') }}</button>
+    </form>
+    {% elif project.ssh_ref %}<p class="field-help vibelab-add-agent-done">{{ tr(request, 'vibelab.agents.add_all_done', 'Codex and Claude Code are both attached.') }}</p>{% endif %}
+  </section>
+  {% endif %}
+  <section class="config-card config-domain-section ui-settings-section" data-ui-pattern="settings">
+    <div class="vibelab-title-row"><h3>{{ tr(request, 'vibelab.project_form.settings', 'Project settings') }}</h3><details class="aria-page-info vibelab-info-inline" data-vibelab-form-help><summary aria-label="{{ tr(request, 'vibelab.info', 'Information') }}" title="{{ tr(request, 'vibelab.info', 'Information') }}">ⓘ</summary><div class="aria-page-info__panel"><dl class="vibelab-help-list">{% if project and project.ssh_ref %}<dt>{{ tr(request, 'vibelab.field.ssh_connection', 'SSH connection') }}</dt><dd>{{ tr(request, 'vibelab.help.ssh_connection', 'The project belongs to this SSH connection; every attached agent runs over it.') }}</dd><dt>{{ tr(request, 'vibelab.field.default_agent', 'Default agent') }}</dt><dd>{{ tr(request, 'vibelab.help.default_agent', 'New agent windows start with this agent. Add or remove agents in the section above.') }}</dd>{% elif coding_agents %}<dt>{{ tr(request, 'vibelab.field.agent_connection', 'Coding agent') }}</dt><dd>{{ tr(request, 'vibelab.help.agent_connection', 'Optional. Chooses the SSH host of the project.') }}</dd>{% endif %}<dt>{{ tr(request, 'vibelab.field.name', 'Name') }}</dt><dd>{{ tr(request, 'vibelab.help.name', 'A short, recognisable project name.') }}</dd><dt>{{ tr(request, 'vibelab.field.description', 'Description (optional)') }}</dt><dd>{{ tr(request, 'vibelab.help.description', 'Briefly state what this project is for.') }}</dd><dt>{{ tr(request, 'vibelab.field.project_folder', 'Project folder') }}</dt><dd>{{ tr(request, 'vibelab.help.project_folder', 'This absolute folder is the security boundary for agents, uploads and read access.') }}</dd><dt>{{ tr(request, 'vibelab.field.default_pane', 'Default window type') }}</dt><dd>{{ tr(request, 'vibelab.help.default_pane', 'LLM chat, coding agent and terminal are available as windows.') }}</dd><dt>{{ tr(request, 'vibelab.field.llm_profile', 'LLM profile') }}</dt><dd>{{ tr(request, 'vibelab.help.llm_profile', 'Choose a saved profile or keep ARIA’s configured standard LLM.') }}</dd><dt>{{ tr(request, 'vibelab.field.thinking_mode', 'Reasoning summary') }}</dt><dd>{{ tr(request, 'vibelab.thinking.cost_note', 'Shows provider-authored reasoning summaries and plans. Reasoning tokens may be billed.') }}</dd><dt>{{ tr(request, 'vibelab.field.quota', 'Upload quota (MiB)') }}</dt><dd>{{ tr(request, 'vibelab.help.quota', 'Maximum combined size of this project’s exchange files, in MiB.') }}</dd><dt>{{ tr(request, 'vibelab.archive.after_days', 'Archive completed runs after days') }}</dt><dd>{{ tr(request, 'vibelab.archive.after_days_hint', 'Default 7. Use 0 to disable automatic archiving. Runs are never deleted automatically.') }}</dd>{% if project %}<dt>{{ tr(request, 'vibelab.field.autonomy', 'Autonomy') }}</dt><dd>{{ tr(request, 'vibelab.per_agent_moved_hint', 'Autonomy, model and reasoning effort are set per agent in the ‘Attached coding agents’ section above.') }}</dd>{% endif %}</dl></div></details></div>
+    <form method="post" action="/vibelab/projects/save" class="editor-form vibelab-form" data-vibelab-project-form data-folder-choose="{{ tr(request, 'vibelab.folder.choose', 'Choose this folder') }}" data-folder-loading="{{ tr(request, 'vibelab.folder.loading', 'Loading folders …') }}" data-folder-agent-required="{{ tr(request, 'vibelab.folder.agent_required', 'Select a coding agent first.') }}" data-folder-broad-warning="{{ tr(request, 'vibelab.folder.broad_warning', 'Broad root: review this access deliberately.') }}">
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+      <input type="hidden" name="project_id" value="{{ project.project_id if project else '' }}">
+      {% if is_admin %}
+      {% if project and project.ssh_ref %}
+      <label>{{ tr(request, 'vibelab.field.ssh_connection', 'SSH connection') }}</label>
+      <div class="vibelab-ssh-readout" data-vibelab-ssh-readout><strong>{{ ssh_display }}</strong></div>
+      <label for="vibelab-agent">{{ tr(request, 'vibelab.field.default_agent', 'Default agent') }}</label>
+      <select id="vibelab-agent" name="coding_agent_ref" data-vibelab-agent-select>
+        {% for a in project.agents %}<option value="{{ a.coding_agent_ref }}" {% if v.coding_agent_ref == a.coding_agent_ref %}selected{% endif %}>{{ a.display_label }}</option>{% endfor %}
+      </select>
+      {% elif coding_agents %}
+      <label for="vibelab-agent">{{ tr(request, 'vibelab.field.agent_connection', 'Coding agent') }}</label>
+      <select id="vibelab-agent" name="coding_agent_ref" data-vibelab-agent-select>
+        <option value="">{{ tr(request, 'vibelab.agent_optional', 'No coding agent (LLM chat only)') }}</option>
+        {% for agent in coding_agents %}<option value="{{ agent.ref }}" {% if v.coding_agent_ref == agent.ref %}selected{% endif %}>{{ agent.display_label }}</option>{% endfor %}
+      </select>
+      {% if field_errors.coding_agent_ref %}<small class="field-error" role="alert">{{ field_errors.coding_agent_ref }}</small>{% endif %}
+      <a class="vibelab-inline-link" data-vibelab-agent-create data-nav-reachability-link href="/config/connections/coding-agent">{{ tr(request, 'vibelab.agent_create_connection', 'Set up a new coding agent') }}</a>
+      {% else %}
+      <input type="hidden" name="coding_agent_ref" value="">
+      <div class="alert note">{{ tr(request, 'vibelab.agent_empty_hint', 'No coding agent has been set up yet.') }} <a data-vibelab-agent-create data-nav-reachability-link href="/config/connections/coding-agent">{{ tr(request, 'vibelab.agent_create_connection', 'Set up a new coding agent') }}</a></div>
+      {% endif %}
+      {% endif %}
+
+      <label for="vibelab-name">{{ tr(request, 'vibelab.field.name', 'Name') }}</label>
+      <input id="vibelab-name" name="name" maxlength="160" required value="{{ v.name or '' }}">
+      {% if field_errors.name %}<small class="field-error" role="alert">{{ field_errors.name }}</small>{% endif %}
+
+      <label for="vibelab-description">{{ tr(request, 'vibelab.field.description', 'Description (optional)') }}</label>
+      <textarea id="vibelab-description" name="description" maxlength="500" rows="2">{{ v.description or '' }}</textarea>
+
+      <label for="vibelab-repo">{{ tr(request, 'vibelab.field.project_folder', 'Project folder') }}</label>
+      <div class="vibelab-path-row"><input id="vibelab-repo" name="project_folder" maxlength="800" value="{{ v.project_folder or '' }}" placeholder="/srv/projects/my-app" {% if field_errors.project_folder %}aria-invalid="true"{% endif %}><button type="button" class="ui-secondary-action" data-vibelab-folder-picker="project">{{ tr(request, 'vibelab.folder.browse', 'Browse folders') }}</button></div>
+      {% if field_errors.project_folder %}<small class="field-error" role="alert">{{ field_errors.project_folder }}</small>{% endif %}
+      <div class="vibelab-folder-browser" data-vibelab-folder-browser hidden></div>
+      <div data-vibelab-git-status>{% if project and project.project_folder %}<span class="status-chip">{{ tr(request, 'vibelab.git.check_pending', 'Git status is checked when the folder is selected.') }}</span>{% endif %}</div>
+      <label for="vibelab-pane-type">{{ tr(request, 'vibelab.field.default_pane', 'Default window type') }}</label>
+      <select id="vibelab-pane-type" name="default_pane_type"><option value="llm" {% if v.default_pane_type != 'agent' %}selected{% endif %}>{{ tr(request, 'vibelab.pane.llm', 'LLM chat') }}</option>{% if is_admin %}<option value="agent" {% if v.default_pane_type == 'agent' %}selected{% endif %}>{{ tr(request, 'vibelab.pane.agent', 'Coding agent') }}</option>{% endif %}</select>
+
+      <label for="vibelab-llm-profile">{{ tr(request, 'vibelab.field.llm_profile', 'LLM profile') }}</label>
+      <select id="vibelab-llm-profile" name="llm_profile"><option value="" {% if not v.llm_profile %}selected{% endif %}>{{ tr(request, 'vibelab.llm_default', 'Standard LLM') }}</option>{% for profile in llm_profiles %}<option value="{{ profile.ref }}" {% if v.llm_profile == profile.ref %}selected{% endif %}>{{ profile.display_label }}</option>{% endfor %}</select>
+
+      <input type="hidden" name="autonomy" value="{{ v.autonomy or 'L0' }}">
+
+      <label for="vibelab-thinking-mode">{{ tr(request, 'vibelab.field.thinking_mode', 'Reasoning summary') }}</label>
+      <select id="vibelab-thinking-mode" name="thinking_mode"><option value="off" {% if v.thinking_mode == 'off' %}selected{% endif %}>{{ tr(request, 'vibelab.thinking.off', 'Off') }}</option><option value="concise" {% if not v.thinking_mode or v.thinking_mode == 'concise' %}selected{% endif %}>{{ tr(request, 'vibelab.thinking.concise', 'Concise') }}</option><option value="detailed" {% if v.thinking_mode == 'detailed' %}selected{% endif %}>{{ tr(request, 'vibelab.thinking.detailed', 'Detailed') }}</option></select>
+
+      <input type="hidden" name="default_model" value="{{ v.default_model or '' }}">
+      <input type="hidden" name="default_effort" value="{{ v.default_effort or '' }}">
+
+      <label for="vibelab-quota">{{ tr(request, 'vibelab.field.quota', 'Agent upload quota (MiB)') }}</label>
+      <input id="vibelab-quota" name="quota_mib" type="number" min="16" max="102400" step="16" value="{{ v.quota_mib if v.quota_mib is defined else ((project.quota_bytes / 1048576)|round|int if project else (default_quota_bytes / 1048576)|round|int) }}">
+      {% if field_errors.quota_mib %}<small class="field-error" role="alert">{{ field_errors.quota_mib }}</small>{% endif %}
+      <label for="vibelab-auto-archive">{{ tr(request, 'vibelab.archive.after_days', 'Archive completed runs after days') }}</label>
+      <input id="vibelab-auto-archive" name="auto_archive_days" type="number" min="0" max="3650" value="{{ v.auto_archive_days if v.auto_archive_days is defined else 7 }}">
+      {% if field_errors.form %}<small class="field-error" role="alert">{{ field_errors.form }}</small>{% endif %}
+      <div class="form-actions"><button class="btn-primary" type="submit">{{ tr(request, 'vibelab.project_form.save', 'Save project') }}</button></div>
+    </form>
+    {% if folder_preview %}
+    <section class="config-card ui-action-card vibelab-folder-create-preview" data-ui-pattern="action" data-vibelab-folder-create-preview>
+      <div>
+        <h3>{{ tr(request, 'vibelab.folder.create_title', 'Create folder') }}</h3>
+        <p>{{ tr(request, 'vibelab.folder.create_preview', 'ARIA will create this folder through the selected SSH connection:') }}</p>
+        <p class="vibelab-folder-target"><code>{{ folder_preview.host }}:{{ folder_preview.path }}</code></p>
+        <small class="vibelab-folder-root">{{ tr(request, 'vibelab.folder.allowed_root', 'Allowed root') }}: {{ folder_preview.root }}</small>
+      </div>
+      <form method="post" action="/vibelab/projects/create-folder">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="confirm_create" value="create"><input type="hidden" name="name" value="{{ v.name|e }}"><input type="hidden" name="description" value="{{ v.description|e }}"><input type="hidden" name="project_folder" value="{{ v.project_folder|e }}"><input type="hidden" name="coding_agent_ref" value="{{ v.coding_agent_ref|e }}"><input type="hidden" name="default_pane_type" value="{{ v.default_pane_type|e }}"><input type="hidden" name="autonomy" value="{{ v.autonomy|e }}"><input type="hidden" name="thinking_mode" value="{{ v.thinking_mode or 'concise' }}"><input type="hidden" name="llm_profile" value="{{ v.llm_profile|e }}"><input type="hidden" name="quota_mib" value="{{ v.quota_mib|e }}">
+        <label class="checkbox-row"><input type="checkbox" name="git_init" value="true"> {{ tr(request, 'vibelab.folder.git_init', 'Initialize as a Git repository (main branch)') }}</label><button type="submit" class="ui-primary-action">{{ tr(request, 'vibelab.folder.create_action', 'Create folder') }}</button>
+      </form>
+    </section>
+    {% endif %}
+  </section>
+  {% if project %}
+  <details class="config-card info-card" data-vibelab-run-archive><summary>{{ tr(request, 'vibelab.archive.title', 'Run archive') }} · {{ archived_runs|length }}</summary><div class="details-body"><p class="hint-text">{{ tr(request, 'vibelab.archive.hint', 'Archived runs keep their worktree, branch and agent thread until you explicitly delete them.') }}</p><ul class="vibelab-archive-list">{% for run in archived_runs %}<li data-agent-session="{{ run.session_id }}"><strong>{{ run.prompt|truncate(90) }}</strong><span>{{ run.status_label }} · {{ run.updated_display }} · {{ run.branch }}</span><div class="button-row"><button type="button" class="ui-secondary-action" data-agent-restore="{{ run.session_id }}">{{ tr(request, 'vibelab.archive.restore', 'Restore') }}</button><button type="button" class="ui-secondary-action" data-agent-resume="{{ run.session_id }}">{{ tr(request, 'vibelab.agent.resume', 'Resume') }}</button><button type="button" class="ui-danger-action" data-agent-delete-preview="{{ run.session_id }}">{{ tr(request, 'vibelab.archive.delete', 'Delete…') }}</button></div></li>{% else %}<li>{{ tr(request, 'vibelab.archive.empty', 'No archived runs.') }}</li>{% endfor %}</ul><div data-agent-delete-preview-result></div></div></details>
+  <details class="config-card info-card"><summary>{{ tr(request, 'vibelab.project_form.files_history', 'Files and development history') }}</summary><div class="details-body"><p>{{ uploads|length }} {{ tr(request, 'vibelab.files', 'files') }} · {{ history|length }} {{ tr(request, 'vibelab.history_entries', 'history entries') }}</p><form data-vibelab-history-preview data-count-one="{{ tr(request, 'vibelab.history.entry', 'entry') }}" data-count-many="{{ tr(request, 'vibelab.history.entries', 'entries') }}" data-delete-label="{{ tr(request, 'vibelab.history.delete_preview', 'Delete previewed entries') }}" data-deleted-label="{{ tr(request, 'vibelab.history.deleted', 'Entries deleted') }}" action="/vibelab/history/preview" method="post"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="project_id" value="{{ project.project_id }}"><label>{{ tr(request, 'vibelab.history.single', 'Single entry') }}<select name="event_id"><option value="">{{ tr(request, 'vibelab.history.no_single', 'No single entry selected') }}</option>{% for event in history %}<option value="{{ event.event_id }}">{{ event.event_label }} · {{ event.summary|truncate(90) }}</option>{% endfor %}</select></label><button class="btn-secondary" type="submit">{{ tr(request, 'vibelab.history.preview', 'Preview deletion') }}</button></form><div data-vibelab-history-preview-result aria-live="polite"></div></div></details>
+  {% endif %}
+</main>
+<script src="{{ module_static_asset_url('vibelab','vibelab.js') }}?v={{ request.state.release_meta.label|urlencode }}"></script>
+{% endblock %}
+{% block page_danger %}{% if project %}<main class="config-layout vibelab-management-layout"><details class="config-card danger-zone"><summary>{{ tr(request, 'vibelab.project_form.danger', 'Delete project') }}</summary><div class="details-body"><p>{{ tr(request, 'vibelab.project_form.delete_hint', 'Deletes the project, its uploads and development history. Workspaces and normal chat messages remain.') }}</p><form method="post" action="/vibelab/projects/delete"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="project_id" value="{{ project.project_id }}"><input type="hidden" name="normal_chat_action" value="keep"><label>{{ tr(request, 'vibelab.project_form.type_name', 'Type the project name') }}<input name="confirmation_name" required autocomplete="off"></label><button type="submit" class="btn-danger">{{ tr(request, 'vibelab.project_form.delete', 'Delete project') }}</button></form></div></details></main>{% endif %}{% endblock %}

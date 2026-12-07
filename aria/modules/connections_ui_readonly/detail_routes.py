@@ -140,6 +140,7 @@ def register_connection_detail_routes(app: FastAPI, deps: ConnectionDetailRouteD
                 if page_type in {"create", "detail"}
                 else context.get("return_to") or module_route_path("connections_ui_readonly", "/connections")
             )
+        context.setdefault("connections_nav", "types")
         rss_rows = context.get("rss_status_rows", [])
         cache_path = deps.base_dir / "data" / "runtime" / "rss_groups.json"
         use_refresh = bool(_query_int(request, "refresh_groups"))

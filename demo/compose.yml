@@ -27,10 +27,23 @@ services:
     volumes:
       - ../scripts/demo/llm_stub.py:/stub/llm_stub.py:ro
 
+  demo-ssh:
+    image: ${ARIA_DEMO_IMAGE:?Set ARIA_DEMO_IMAGE}
+    restart: unless-stopped
+    networks: [demo]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=16m
+      - /workspace:rw,nosuid,nodev,size=32m
+    entrypoint: ["python", "/stub/fake_ssh.py", "--port", "2222", "--authorized-key", "/keys/demo_ssh_key.pub"]
+    volumes:
+      - ../tests/e2e/fake_ssh.py:/stub/fake_ssh.py:ro
+      - ./generated/config/demo_ssh_key.pub:/keys/demo_ssh_key.pub:ro
+
   aria:
     image: ${ARIA_DEMO_IMAGE:?Set ARIA_DEMO_IMAGE}
     restart: unless-stopped
-    depends_on: [qdrant, llm-stub]
+    depends_on: [qdrant, llm-stub, demo-ssh]
     networks: [demo]
     ports:
       - "${ARIA_DEMO_PORT:-8090}:8800"
@@ -45,8 +58,8 @@ services:
       HTTPS_PROXY: http://127.0.0.1:9
       http_proxy: http://127.0.0.1:9
       https_proxy: http://127.0.0.1:9
-      NO_PROXY: qdrant,llm-stub,localhost,127.0.0.1
-      no_proxy: qdrant,llm-stub,localhost,127.0.0.1
+      NO_PROXY: qdrant,llm-stub,demo-ssh,localhost,127.0.0.1
+      no_proxy: qdrant,llm-stub,demo-ssh,localhost,127.0.0.1
     volumes:
       - ./generated/config:/app/config:rw
       - aria-demo-data:/app/data

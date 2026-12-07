@@ -92,6 +92,7 @@ typing-extensions==4.15.0
 typing-inspection==0.4.2
 urllib3==2.7.0
 uvicorn==0.46.0
+websockets==15.0.1
 wheel==0.45.1
 yarl==1.23.0
 zipp==3.23.1

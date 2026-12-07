@@ -5,8 +5,8 @@
 {% set connections_types_path = module_route_path('connections_ui_readonly', '/connections/types') %}
 {% set connections_templates_path = module_route_path('connections_ui_readonly', '/connections/templates') %}
 <main class="config-layout connections-clean-layout connections-overview-layout">
-  {% include "_connections_nav.html" %}
-  {% include "_connections_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <section class="floating-card connections-overview-links">
     <div class="config-submenu">
       <a class="config-submenu-item" href="{{ connections_status_path }}">

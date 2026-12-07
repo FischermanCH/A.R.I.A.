@@ -7,13 +7,13 @@
 
 ARIA is a lean, modular, self-hosted AI assistant with memory, recipes, secure connections, a native tool-calling agent with MCP and controllable background jobs, and a browser-first UI.
 
-## ARIA 0.1.0-alpha1007 release candidate
+## ARIA 0.1.0-alpha1184
 
-Alpha1007 is the reviewed candidate for the next public ARIA alpha after Alpha983. Until the owner runs the separate publish procedure, the current public image remains Alpha983.
+Alpha1184 is the next public ARIA alpha after Alpha1007.
 
-The candidate retains the major ARIA architecture upgrade introduced in Alpha982 and the document-inventory fix from Alpha983, then adds the Activity Journal, owner-focused statistics, reliable controllable Agent Jobs, resilient MCP discovery, consistent bilingual administration and a deterministic public demo. Alpha1007 also includes the final owner-review polish for statistics and chat. The full, honest summary is in `docs/release/public-release-summary-alpha1007.md`.
+This release retains the major ARIA architecture upgrade introduced in Alpha982 and bundles the internal builds Alpha1008 to Alpha1184. The headline additions are **Vibe:Lab** for administrators (named workspaces whose windows are an LLM chat, a coding agent run over SSH in an isolated working copy, or a direct terminal), SQLite-backed chat management with lossless migration of existing history, a smaller and calmer typeface, device-aware phone/tablet/desktop layouts, three new living themes (Steampunk Lab, Fischerman Terminal, Warp Core) and a safer default: the API channel is off on new installations. The honest, complete list is in the changelog and the GitHub release notes.
 
-ARIA Alpha1007 is not the same internal shape as the older public Docker Hub alpha, Alpha604.
+ARIA Alpha1184 is not the same internal shape as the older public Docker Hub alpha, Alpha604.
 
 The project has moved from the older monolith-style alpha line to a modular ARIA runtime with clearer owners for chat routing, recipes, memory, documents, notes, web/public facts, runtime actions, release/update handling, and UI composition. This is meant to make ARIA easier to maintain and safer to operate, but it also means operators should treat the next public image as an architecture migration from `0.1.0-alpha604`, not as a tiny patch update.
 
@@ -43,19 +43,18 @@ Repository and full documentation:
 
 Image tags:
 
-- candidate immutable tag after publication: `fischermanch/aria:0.1.0-alpha.1007`
+- immutable tag: `fischermanch/aria:0.1.0-alpha.1184`
 - moving channels: `fischermanch/aria:alpha`, `fischermanch/aria:latest`
 
-> **About the version numbers:** ARIA's version numbers deliberately count development iterations. Alpha604 to Alpha1007 are 403 iterations of building ARIA together with AI — kept transparent on purpose, and it will keep counting.
+> **About the version numbers:** ARIA's version numbers deliberately count development iterations. Alpha604 to Alpha1184 are 580 iterations of building ARIA together with AI — kept transparent on purpose, and it will keep counting.
 
 Release highlights:
 
-- The Activity Journal records compact, redacted summaries of completed Tool turns and Jobs without copying raw Tool output or document contents.
-- Long Agent work has durable completion delivery, safe Markdown results and explicit pause, resume, correction, confirmation and cancellation controls.
-- The iPhone/Safari chat stays usable in portrait and landscape, and Journal/Job/statistics timestamps follow one configurable display time zone.
-- `/stats` restores the public Alpha983 check coverage in a clearer owner layout: concrete linked problems, visible status lamps and counts, complete Chat/embedding/web model roles, costs, activity and resources from cached/local data; opening it never calls a provider.
-- MCP discovery and recipe warm-up stay out of the synchronous first-turn path; unavailable external services fail honestly without freezing chat.
-- Shared bilingual page and theme rules keep the administration consistent while the graphical Memory browser remains intact.
+- Vibe:Lab (administrators only): named workspaces with their own window layout. Each window is an LLM chat, a coding agent (Codex or Claude Code, run over SSH in an isolated working copy) or a direct terminal. A project (folder + host) is defined once and any number of agents can be attached, each with its own autonomy, model and effort. Prompt queues, approvals and bilingual help are built in.
+- Chat management: SQLite as the authoritative store with lossless migration of existing history, a chat switcher, search, archiving (90-day retention by default) and round-level actions with undo. Finished background-job answers appear in full inside the chat.
+- Interface: a smaller typeface with unchanged spacing and touch targets, settings group pages without repeated entries, and phone, tablet and desktop layouts that adapt to the device.
+- Everything from the Alpha1007 line stays: the Activity Journal, controllable Agent Jobs, owner-focused `/stats`, resilient MCP discovery and consistent bilingual administration.
+- Upgrade: back up config, data and Qdrant volumes first; normal managed updates recreate only `aria`. Existing chat history is migrated on first start.
 
 ## What you need
 

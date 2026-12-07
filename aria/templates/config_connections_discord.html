@@ -4,7 +4,7 @@
   {% set discord_ui_save_path = required_module_route_path('discord_ui', '/config/connections/discord/save') %}
   {% include "_connection_page_intro.html" %}
   {% include "_connection_status_block.html" %}
-  {% include "_connection_mode_nav.html" %}
+  {% include "_section_tab_bar.html" %}
 
   {% if connection_page_type == 'detail' %}<details id="manage-existing" class="config-card config-section-details connection-mode-card connection-mode-edit" open>
     <summary class="config-section-summary"><span class="config-section-heading"><span class="config-section-title-row"><h3>{{ tr(request,'config_conn.edit_existing_title','Bestehendes Profil bearbeiten') }}</h3></span><span class="config-section-desc">{{ tr(request,'config_conn.edit_existing_subtitle','Profilkarte anklicken oder hier das aktuell geladene Profil bearbeiten.') }}</span></span></summary>
@@ -16,6 +16,7 @@
     {% set discord_alert_recipe_errors_enabled = selected_discord.alert_recipe_errors or selected_discord.alert_skill_errors %}
     {% set discord_alert_connection_changes_enabled = selected_discord.alert_connection_changes %}
     {% set discord_alert_system_events_enabled = selected_discord.alert_system_events %}
+    {% set discord_alert_vibelab_events_enabled = selected_discord.alert_vibelab_events %}
     <div class="skill-summary connection-flow-note">
       <strong>{{ tr(request, 'config_conn.discord_active_routes_title', 'Aktive Discord-Routen') }}</strong>
       <span>{{ tr(request, 'config_conn.discord_active_routes_hint', 'Hier siehst du auf einen Blick, welche Discord-Funktionen für dieses Profil gerade aktiv sind.') }}</span>
@@ -26,6 +27,7 @@
       {% if discord_alert_recipe_errors_enabled %}<span class="status-badge status-badge-readonly">Aktiv · {{ tr(request, 'config_conn.discord_alert_skill_errors_toggle', 'Rezept-Fehler an Discord senden') }}</span>{% endif %}
       {% if discord_alert_connection_changes_enabled %}<span class="status-badge status-badge-readonly">Aktiv · {{ tr(request, 'config_conn.discord_alert_connection_changes_toggle', 'Statuswechsel senden') }}</span>{% endif %}
       {% if discord_alert_system_events_enabled %}<span class="status-badge status-badge-readonly">Aktiv · {{ tr(request, 'config_conn.discord_alert_system_events_toggle', 'System-Events senden') }}</span>{% endif %}
+      {% if discord_alert_vibelab_events_enabled %}<span class="status-badge status-badge-readonly">Aktiv · Vibe:Lab-Ereignisse melden</span>{% endif %}
       {% if not discord_send_test_messages_enabled and not discord_allow_recipe_messages_enabled and not discord_alert_recipe_errors_enabled and not discord_alert_connection_changes_enabled and not discord_alert_system_events_enabled %}
       <span class="status-badge status-badge-muted">{{ tr(request, 'config_conn.discord_active_routes_empty', 'Zurzeit sind keine Discord-Routen aktiv.') }}</span>
       {% endif %}

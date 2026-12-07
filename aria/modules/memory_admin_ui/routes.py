@@ -10,7 +10,7 @@ from urllib.parse import quote_plus
 from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
@@ -18,12 +18,18 @@ from aria.modules import module_route_path, module_template_name
 from aria.modules.document_ingest.ingest import DocumentIngestError, prepare_uploaded_document, supported_upload_suffixes
 from aria.modules.platform_primitives.actionable_sequence import ObservedSequenceStore
 from aria.modules.platform_primitives.i18n import I18NStore
+from aria.modules.platform_primitives.display_time import format_display_timestamp, request_display_timezone
 from aria.modules.platform_primitives.observed_claims import ObservedClaimStore
+from aria.modules.native_agent.pending_store import NativePendingStore
+from aria.modules.action_confirmation.ledger import ActionConfirmationLedger, CLAIMED
 from aria.modules.memory.personal import normalize_personal_claim
 from aria.modules.memory.personal import personal_claim_from_payload
 from aria.modules.memory.personal import personal_claim_payload_lifecycle_state
 from aria.modules.memory.personal import personal_claim_payload_review_due
 from aria.modules.memory.personal import store_personal_claim
+from aria.modules.configuration_foundations.config import EmbeddingsConfig
+from aria.modules.model_gateway_clients.embedding import EmbeddingClient
+from aria.modules.model_usage_observability.pricing_catalog import resolve_pricing_entry
 from aria.modules.pipeline_orchestrator.pipeline import Pipeline
 from aria.modules.system_diagnostics.qdrant_collection_classifier import classify_qdrant_collection
 from aria.modules.system_diagnostics.qdrant_collection_classifier import is_notes_qdrant_collection
@@ -1897,6 +1903,29 @@ def _memories_create_redirect(*, info: str = "", error: str = "") -> RedirectRes
     )
 
 
+def _memories_documents_redirect(*, info: str = "", error: str = "") -> RedirectResponse:
+    return RedirectResponse(
+        url=_memory_admin_redirect_url("/memories/documents", info=info, error=error),
+        status_code=303,
+    )
+
+
+def _format_storage_bytes(value: int, lang: str) -> str:
+    size = max(0, int(value or 0))
+    units = ("B", "KiB", "MiB", "GiB", "TiB")
+    number = float(size)
+    unit = units[0]
+    for candidate in units:
+        unit = candidate
+        if number < 1024 or candidate == units[-1]:
+            break
+        number /= 1024
+    rendered = f"{number:.0f}" if unit == "B" else f"{number:.1f}"
+    if str(lang).lower().startswith("de"):
+        rendered = rendered.replace(".", ",")
+    return f"{rendered} {unit}"
+
+
 def _memories_maintenance_redirect(
     *,
     info: str = "",
@@ -2412,6 +2441,499 @@ def register_memories_routes(
             },
         )
 
+    async def _document_management_context(
+        request: Request,
+        *,
+        info: str = "",
+        error: str = "",
+        cleanup_preview: dict[str, Any] | None = None,
+        reindex_preview: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        settings = get_settings()
+        pipeline = get_pipeline()
+        username = get_username_from_request(request) or "web"
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        is_admin = _is_admin_request(request, get_auth_session_from_request, sanitize_role)
+        timezone_name = request_display_timezone(request, settings)
+        inventory: dict[str, Any] = {"collections": [], "document_count": 0}
+        orphan_scan: dict[str, Any] = {"groups": {}, "finding_count": 0, "read_only": True}
+        service = None
+        if getattr(pipeline, "memory_skill", None):
+            try:
+                service = pipeline.memory_skill.document_lifecycle_service()
+                inventory = await service.inventory(username)
+                known_users = [username]
+                with suppress(Exception):
+                    secure_store = get_secure_store(read_raw_config())
+                    known_users = [str(row.get("username") or "") for row in secure_store.list_users()]
+                orphan_scan = await service.scan_orphans(
+                    owner=username,
+                    known_users=known_users,
+                    include_unknown_owners=is_admin,
+                )
+            except Exception as exc:  # noqa: BLE001
+                error = error or _friendly_memory_error(
+                    lang, exc,
+                    _memory_routes_text(lang, "documents.load_failed", "Document management could not be loaded completely."),
+                    "Document management could not be loaded completely.",
+                )
+        for collection_row in inventory.get("collections", []) or []:
+            collection_row["allocated_label"] = _format_storage_bytes(int(collection_row.get("allocated_bytes") or 0), lang)
+            collection_row["logical_label"] = _format_storage_bytes(int(collection_row.get("logical_bytes") or 0), lang)
+            mode = str(collection_row.get("source_mode") or "off")
+            collection_row["source_mode_label"] = {
+                "off": _memory_routes_text(lang, "documents.source_mode_off", "Off"),
+                "extracted_text": _memory_routes_text(lang, "documents.source_mode_text", "Extracted text"),
+                "original": _memory_routes_text(lang, "documents.source_mode_original", "Original file"),
+                "mixed": _memory_routes_text(lang, "documents.source_mode_mixed", "Mixed"),
+            }.get(mode, mode)
+            for document_row in collection_row.get("documents", []) or []:
+                if str(document_row.get("discovered_by") or "") == "backfill_unknown_time":
+                    document_row["uploaded_display"] = _memory_routes_text(
+                        lang, "documents.uploaded_before_lifecycle",
+                        "vor Okt. 2026 importiert" if lang == "de" else "imported before Oct 2026",
+                    )
+                else:
+                    document_row["uploaded_display"] = format_display_timestamp(
+                        document_row.get("created_at"), timezone_name, language=lang,
+                    )
+            logical_name = str(collection_row.get("name") or "")
+            collection_row["managed_snapshots"] = [
+                dict(finding) for finding in orphan_scan.get("groups", {}).get("snapshots", []) or []
+                if str(finding.get("collection") or "") == logical_name
+                or str(finding.get("collection") or "").startswith(logical_name + "_dim_")
+                or str(finding.get("collection") or "").startswith(logical_name + "__generation_")
+            ]
+            collection_row["consistent"] = bool(collection_row.get("consistent")) and not any(
+                str(finding.get("collection") or "") == logical_name
+                for group in orphan_scan.get("groups", {}).values()
+                for finding in group or []
+                if isinstance(finding, dict)
+            )
+        for group in orphan_scan.get("groups", {}).values():
+            for finding in group or []:
+                if isinstance(finding, dict):
+                    finding["allocated_label"] = _format_storage_bytes(int(finding.get("allocated_bytes") or 0), lang)
+                    finding["logical_label"] = _format_storage_bytes(int(finding.get("logical_bytes") or 0), lang)
+        shared = inventory.setdefault("shared_management", {})
+        shared["allocated_label"] = _format_storage_bytes(int(shared.get("allocated_bytes") or 0), lang)
+        shared["logical_label"] = _format_storage_bytes(int(shared.get("logical_bytes") or 0), lang)
+        inventory["source_label"] = _format_storage_bytes(int(inventory.get("source_bytes") or 0), lang)
+        inventory["checked_display"] = format_display_timestamp(
+            inventory.get("checked_at") or orphan_scan.get("scanned_at"), timezone_name, language=lang,
+        )
+        preview_token = service.orphan_preview_token(orphan_scan) if service is not None else ""
+        return {
+            "title": settings.ui.title,
+            "username": username,
+            "memory_nav": "documents",
+            "info_message": info,
+            "error_message": error,
+            "document_inventory": inventory,
+            "orphan_scan": orphan_scan,
+            "orphan_preview_token": preview_token,
+            "cleanup_preview": cleanup_preview,
+            "reindex_preview": reindex_preview,
+            "is_admin": is_admin,
+        }
+
+    @app.get("/memories/documents", response_class=HTMLResponse)
+    async def memories_documents_page(
+        request: Request,
+        info: str = "",
+        error: str = "",
+    ) -> HTMLResponse:
+        return templates.TemplateResponse(
+            request=request,
+            name=_memory_admin_template("memories_documents.html"),
+            context=await _document_management_context(request, info=info, error=error),
+        )
+
+    @app.post("/memories/documents/source-mode")
+    async def memories_documents_source_mode(
+        request: Request,
+        collection: str = Form(...),
+        source_mode: str = Form(...),
+        csrf_token: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        if not _is_valid_csrf_submission(csrf_token, str(getattr(request.state, "csrf_token", "") or "")):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        clean_mode = str(source_mode or "").strip().lower()
+        if clean_mode not in {"off", "extracted_text", "original"}:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.source_mode_invalid", "Choose a valid source-retention mode.",
+            ))
+        try:
+            pipeline.memory_skill.document_lifecycle_service().set_source_mode(
+                owner=get_username_from_request(request) or "web",
+                collection=sanitize_collection_name(collection),
+                mode=clean_mode,
+            )
+        except ValueError as exc:
+            return _memories_documents_redirect(error=str(exc))
+        return _memories_documents_redirect(info=_memory_routes_text(lang, "documents.source_mode_saved", "Source retention saved for future imports."))
+
+    @app.post("/memories/documents/display-name")
+    async def memories_documents_display_name(
+        request: Request,
+        collection: str = Form(...),
+        display_name: str = Form(...),
+        csrf_token: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        if not _is_valid_csrf_submission(csrf_token, str(getattr(request.state, "csrf_token", "") or "")):
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "error.csrf_failed", "Security check failed. Please reload the page.",
+            ))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable.",
+            ))
+        try:
+            pipeline.memory_skill.document_lifecycle_service().set_display_name(
+                owner=get_username_from_request(request) or "web",
+                collection=sanitize_collection_name(collection), display_name=display_name,
+            )
+        except Exception as exc:
+            return _memories_documents_redirect(error=_friendly_memory_error(
+                lang, exc, "Sammlungsname konnte nicht gespeichert werden.",
+                "Collection name could not be saved.",
+            ))
+        return _memories_documents_redirect(info=_memory_routes_text(
+            lang, "documents.display_name_saved", "Collection name saved.",
+        ))
+
+    @app.post("/memories/documents/backup/export")
+    async def memories_documents_backup_export(
+        request: Request, csrf_token: str = Form(""),
+    ) -> Response:
+        if not _is_valid_csrf_submission(csrf_token, str(getattr(request.state, "csrf_token", "") or "")):
+            return Response(status_code=403, content="csrf_failed")
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return Response(status_code=503, content="document_memory_unavailable")
+        username = get_username_from_request(request) or "web"
+        payload = pipeline.memory_skill.document_lifecycle_service().create_document_backup(owner=username)
+        return Response(
+            content=payload, media_type="application/zip",
+            headers={
+                "Content-Disposition": 'attachment; filename="aria-documents-backup.zip"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/memories/documents/backup/restore")
+    async def memories_documents_backup_restore(request: Request) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        form = await request.form()
+        if not _is_valid_csrf_submission(str(form.get("csrf_token") or ""), str(getattr(request.state, "csrf_token", "") or "")):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        uploaded = form.get("document_backup")
+        if not _is_uploaded_file(uploaded):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "documents.backup_missing", "Choose a document backup archive."))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        try:
+            archive = await uploaded.read()
+            result = pipeline.memory_skill.document_lifecycle_service().restore_document_backup(
+                owner=get_username_from_request(request) or "web", archive=archive,
+                quota_bytes=int(getattr(get_settings().memory, "document_source_quota_bytes", 2 * 1024**3)),
+            )
+        except (OSError, ValueError) as exc:
+            return _memories_documents_redirect(error=str(exc))
+        return _memories_documents_redirect(info=_memory_routes_text(
+            lang, "documents.backup_restored",
+            "Document backup restored · {count} documents registered · re-embedding is offered next.",
+            count=int(result.get("restored") or 0),
+        ))
+
+    @app.post("/memories/documents/reindex/preview", response_class=HTMLResponse)
+    async def memories_documents_reindex_preview(request: Request) -> Any:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        form = await request.form()
+        if not _is_valid_csrf_submission(str(form.get("csrf_token") or ""), str(getattr(request.state, "csrf_token", "") or "")):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        username = get_username_from_request(request) or "web"
+        collection = sanitize_collection_name(str(form.get("collection") or "")) if str(form.get("collection") or "").strip() else ""
+        raw = read_raw_config()
+        pending = raw.get("document_embedding_pending", {})
+        if not isinstance(pending, dict) or str(pending.get("owner") or "") != username:
+            pending = {}
+        target_model = str(pending.get("model") or get_settings().embeddings.model or "")
+        pricing = getattr(get_settings(), "pricing", None)
+        price_entry = resolve_pricing_entry(
+            getattr(pricing, "embedding_models", {}) if pricing is not None else {},
+            target_model,
+            model_aliases=getattr(pricing, "model_aliases", {}) if pricing is not None else {},
+        )
+        input_price = None
+        if price_entry is not None:
+            if isinstance(price_entry, dict):
+                input_price = price_entry.get("input_per_million")
+            else:
+                input_price = getattr(price_entry, "input_per_million", None)
+        preview = pipeline.memory_skill.document_lifecycle_service().reindex_preview(
+            owner=username, collection=collection,
+            target_model=target_model, target_dimension=0,
+            price_per_million_tokens=(float(input_price) if input_price is not None else None),
+        )
+        if not preview["source_documents"]:
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "documents.reindex_no_sources", "No retained document sources are available; upload the documents again."))
+        runtime_root = Path(getattr(pipeline, "_project_root", Path.cwd())) / "data" / "runtime"
+        pending_store = getattr(pipeline, "_native_pending_store", None) or NativePendingStore(runtime_root / "native_pending_actions.sqlite3")
+        pipeline._native_pending_store = pending_store
+        token = "na" + uuid4().hex[:18]
+        frozen = {
+            "collection": collection,
+            "target_model": preview["target_model"], "target_dimension": 0,
+            "target_fingerprint": str(pending.get("fingerprint") or pipeline.embedding_client.fingerprint()),
+            "target_api_base": str(pending.get("api_base") or get_settings().embeddings.api_base or ""),
+            "target_timeout_seconds": int(pending.get("timeout_seconds") or get_settings().embeddings.timeout_seconds),
+            "price_per_million_tokens": (float(input_price) if input_price is not None else None),
+            "pending_change": bool(pending),
+        }
+        pending_store.put(
+            user_id=username, token=token, tool_name="document_reindex",
+            frozen_arguments=frozen,
+            preview=f"document_reindex documents={preview['source_documents']} target={preview['target_model']} cost={preview['cost_label']}",
+            request_message="document reindex",
+        )
+        preview["token"] = token
+        preview["cost_display"] = _memory_routes_text(lang, "documents.cost_unknown", "unknown") if preview["cost"] is None else preview["cost_label"]
+        preview["free_display"] = _format_storage_bytes(int(preview.get("free_bytes") or 0), lang)
+        preview["dimension_display"] = (
+            str(preview.get("target_dimension")) if int(preview.get("target_dimension") or 0) > 0
+            else _memory_routes_text(lang, "documents.dimension_pending", "checked with the first document")
+        )
+        context = await _document_management_context(request, reindex_preview=preview)
+        return templates.TemplateResponse(request=request, name=_memory_admin_template("memories_documents.html"), context=context)
+
+    @app.post("/memories/documents/reindex/confirm")
+    async def memories_documents_reindex_confirm(
+        request: Request, token: str = Form(...), csrf_token: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        if not _is_valid_csrf_submission(csrf_token, str(getattr(request.state, "csrf_token", "") or "")):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        pipeline = get_pipeline()
+        username = get_username_from_request(request) or "web"
+        runtime_root = Path(getattr(pipeline, "_project_root", Path.cwd())) / "data" / "runtime"
+        pending_store = getattr(pipeline, "_native_pending_store", None) or NativePendingStore(runtime_root / "native_pending_actions.sqlite3")
+        pending = pending_store.consume(user_id=username, token=token)
+        if pending is None or pending.tool_name != "document_reindex":
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "documents.reindex_confirmation_expired", "The re-embedding confirmation expired. Show the preview again."))
+        ledger = getattr(pipeline, "_native_confirmation_ledger", None) or ActionConfirmationLedger(runtime_root / "action_confirmation.sqlite3")
+        pipeline._native_confirmation_ledger = ledger
+        claim = ledger.claim(
+            user_id=username, token=token,
+            pending_action={"tool_name": pending.tool_name, "arguments": pending.frozen_arguments, "preview": pending.preview},
+        )
+        if claim != CLAIMED:
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "documents.reindex_confirmation_refused", "The confirmation could not be claimed."))
+        frozen = dict(pending.frozen_arguments)
+        target_client = pipeline.embedding_client
+        if bool(frozen.get("pending_change")):
+            raw = read_raw_config()
+            pending_config = raw.get("document_embedding_pending", {})
+            if not isinstance(pending_config, dict) or str(pending_config.get("owner") or "") != username:
+                return _memories_documents_redirect(error=_memory_routes_text(
+                    lang, "documents.reindex_pending_missing", "The pending embedding configuration is no longer available. Show the preview again.",
+                ))
+            api_key = str(pending_config.get("api_key") or "")
+            secure_store = get_secure_store(raw)
+            if secure_store is not None:
+                api_key = secure_store.get_secret("document_embedding_pending.api_key", default=api_key)
+            target_client = EmbeddingClient(EmbeddingsConfig(
+                model=str(pending_config.get("model") or ""),
+                api_base=str(pending_config.get("api_base") or "") or None,
+                api_key=api_key,
+                timeout_seconds=int(pending_config.get("timeout_seconds") or 60),
+            ), usage_meter=getattr(pipeline, "usage_meter", None))
+        job_id = pipeline.start_document_reindex_job(
+            user_id=username, collection=str(frozen.get("collection") or ""), language=lang,
+            embedding_client=target_client,
+            target_model=str(frozen.get("target_model") or target_client._resolve_model()),
+            target_fingerprint=str(frozen.get("target_fingerprint") or target_client.fingerprint()),
+            target_api_base=str(frozen.get("target_api_base") or target_client.api_base or ""),
+            target_timeout_seconds=int(frozen.get("target_timeout_seconds") or target_client.timeout_seconds),
+            price_per_million_tokens=(
+                float(frozen["price_per_million_tokens"])
+                if frozen.get("price_per_million_tokens") is not None else None
+            ),
+        )
+        return _memories_documents_redirect(info=_memory_routes_text(
+            lang, "documents.reindex_started", "Re-embedding job started: {job_id}", job_id=job_id,
+        ))
+
+    @app.post("/memories/documents/delete")
+    async def memories_documents_delete(
+        request: Request,
+        collection: str = Form(...),
+        document_id: str = Form(""),
+        document_name: str = Form(""),
+        confirm_name: str = Form(""),
+        csrf_token: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        expected_csrf = str(getattr(request.state, "csrf_token", "") or "")
+        if not _is_valid_csrf_submission(csrf_token, expected_csrf):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        expected_name = str(document_name or document_id).strip()
+        if not expected_name or str(confirm_name).strip() != expected_name:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.confirm_document_mismatch", "The document name confirmation did not match.",
+            ))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        result = await pipeline.memory_skill.document_lifecycle_service().delete_document(
+            owner=get_username_from_request(request) or "web",
+            collection=sanitize_collection_name(collection),
+            document_id=str(document_id).strip(),
+            document_name=str(document_name).strip(),
+        )
+        if result.ok:
+            return _memories_documents_redirect(info=_memory_routes_text(
+                lang, "documents.document_deleted", "Document deleted completely · {count} chunks removed.",
+                count=result.removed_chunks,
+            ))
+        return _memories_documents_redirect(error=_memory_routes_text(
+            lang, "documents.delete_incomplete", "Deletion incomplete ({phase}): {error}",
+            phase=result.phase, error=result.error,
+        ))
+
+    @app.post("/memories/documents/delete-collection")
+    async def memories_documents_delete_collection(
+        request: Request,
+        collection: str = Form(...),
+        confirm_collection: str = Form(""),
+        csrf_token: str = Form(""),
+    ) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        expected_csrf = str(getattr(request.state, "csrf_token", "") or "")
+        clean_collection = sanitize_collection_name(collection)
+        if not _is_valid_csrf_submission(csrf_token, expected_csrf):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        if not clean_collection or str(confirm_collection).strip() != clean_collection:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.confirm_collection_mismatch", "The collection name confirmation did not match.",
+            ))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        result = await pipeline.memory_skill.document_lifecycle_service().delete_document(
+            owner=get_username_from_request(request) or "web",
+            collection=clean_collection,
+            collection_wide=True,
+        )
+        if result.ok:
+            return _memories_documents_redirect(info=_memory_routes_text(
+                lang, "documents.collection_deleted", "Collection deleted completely · {count} chunks removed.",
+                count=result.removed_chunks,
+            ))
+        return _memories_documents_redirect(error=_memory_routes_text(
+            lang, "documents.delete_incomplete", "Deletion incomplete ({phase}): {error}",
+            phase=result.phase, error=result.error,
+        ))
+
+    @app.post("/memories/documents/orphans/preview", response_class=HTMLResponse)
+    async def memories_documents_orphan_preview(request: Request) -> Any:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        form = await request.form()
+        expected_csrf = str(getattr(request.state, "csrf_token", "") or "")
+        if not _is_valid_csrf_submission(str(form.get("csrf_token") or ""), expected_csrf):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        allowed = {
+            "rebuild_meta", "reconstruct_guides", "delete_empty",
+            "delete_dimension_candidates", "delete_foreign_owners",
+            "delete_chunkless_guides", "delete_snapshots",
+        }
+        actions = [str(value) for value in form.getlist("actions") if str(value) in allowed]
+        if not actions:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.select_cleanup", "Select at least one cleanup action.",
+            ))
+        is_admin = _is_admin_request(request, get_auth_session_from_request, sanitize_role)
+        if "delete_foreign_owners" in actions and not is_admin:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.admin_only", "This action is available to administrators only.",
+            ))
+        context = await _document_management_context(request)
+        groups = dict(context.get("orphan_scan", {}).get("groups", {}) or {})
+        action_groups = {
+            "rebuild_meta": "chunks_without_active_meta",
+            "reconstruct_guides": "chunks_without_guide",
+            "delete_empty": "empty_collections",
+            "delete_dimension_candidates": "dimension_candidates",
+            "delete_foreign_owners": "unknown_owners",
+            "delete_chunkless_guides": "guides_without_chunks",
+            "delete_snapshots": "snapshots",
+        }
+        context["cleanup_preview"] = {
+            "actions": actions,
+            "counts": {action: len(groups.get(action_groups[action], []) or []) for action in actions},
+            "preview_token": str(context.get("orphan_preview_token") or ""),
+        }
+        return templates.TemplateResponse(
+            request=request,
+            name=_memory_admin_template("memories_documents.html"),
+            context=context,
+        )
+
+    @app.post("/memories/documents/orphans/cleanup")
+    async def memories_documents_orphan_cleanup(request: Request) -> RedirectResponse:
+        lang = str(getattr(request.state, "lang", "de") or "de")
+        form = await request.form()
+        expected_csrf = str(getattr(request.state, "csrf_token", "") or "")
+        if not _is_valid_csrf_submission(str(form.get("csrf_token") or ""), expected_csrf):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.csrf_failed", "Security check failed. Please reload the page."))
+        pipeline = get_pipeline()
+        if not getattr(pipeline, "memory_skill", None):
+            return _memories_documents_redirect(error=_memory_routes_text(lang, "error.memory_backend_unavailable", "Memory backend is currently unavailable."))
+        username = get_username_from_request(request) or "web"
+        is_admin = _is_admin_request(request, get_auth_session_from_request, sanitize_role)
+        actions = [str(value) for value in form.getlist("actions")]
+        if "delete_foreign_owners" in actions and not is_admin:
+            return _memories_documents_redirect(error=_memory_routes_text(
+                lang, "documents.admin_only", "This action is available to administrators only.",
+            ))
+        known_users = [username]
+        with suppress(Exception):
+            secure_store = get_secure_store(read_raw_config())
+            known_users = [str(row.get("username") or "") for row in secure_store.list_users()]
+        result = await pipeline.memory_skill.document_lifecycle_service().repair_orphans(
+            owner=username,
+            expected_preview_token=str(form.get("preview_token") or ""),
+            known_users=known_users,
+            actions=actions,
+            typed_confirmations={
+                action: str(form.get(f"confirm_{action}") or "")
+                for action in (
+                    "delete_dimension_candidates", "delete_foreign_owners",
+                    "delete_chunkless_guides", "delete_snapshots",
+                )
+            },
+            include_unknown_owners=is_admin,
+        )
+        if result.get("ok"):
+            return _memories_documents_redirect(info=_memory_routes_text(
+                lang, "documents.cleanup_complete", "Cleanup complete · {count} actions.",
+                count=len(result.get("actions", [])),
+            ))
+        return _memories_documents_redirect(error=_memory_routes_text(
+            lang, "documents.cleanup_incomplete", "Cleanup incomplete: {errors}",
+            errors=" | ".join(str(item) for item in result.get("errors", []) or [result.get("error", "unknown")]),
+        ))
+
     @app.get("/memories/import", response_class=HTMLResponse)
     async def memories_import_page(
         request: Request,
@@ -2566,6 +3088,20 @@ def register_memories_routes(
         username = get_username_from_request(request) or "web"
         if not pipeline.memory_skill:
             return _memories_overview_redirect(error="Memory nicht aktiv")
+        lifecycle_factory = getattr(pipeline.memory_skill, "document_lifecycle_service", None)
+        if callable(lifecycle_factory):
+            lifecycle = lifecycle_factory()
+            if await lifecycle.point_is_document(
+                owner=username,
+                collection=sanitize_collection_name(collection),
+                point_id=str(point_id).strip(),
+            ):
+                lang = str(getattr(request.state, "lang", "de") or "de")
+                return _memories_documents_redirect(error=_memory_routes_text(
+                    lang,
+                    "documents.section_delete_rejected",
+                    "Individual document sections cannot be deleted — please delete the whole document.",
+                ))
         ok = await pipeline.memory_skill.delete_memory_point(
             user_id=username,
             collection=sanitize_collection_name(collection),
@@ -2615,12 +3151,23 @@ def register_memories_routes(
         username = get_username_from_request(request) or "web"
         if not pipeline.memory_skill:
             return _memories_overview_redirect(error="Memory nicht aktiv")
-        removed = await pipeline.memory_skill.delete_document(
-            user_id=username,
-            collection=sanitize_collection_name(collection),
-            document_id=str(document_id).strip(),
-            document_name=str(document_name).strip(),
-        )
+        lifecycle_factory = getattr(pipeline.memory_skill, "document_lifecycle_service", None)
+        lifecycle_result = None
+        if callable(lifecycle_factory):
+            lifecycle_result = await lifecycle_factory().delete_document(
+                owner=username,
+                collection=sanitize_collection_name(collection),
+                document_id=str(document_id).strip(),
+                document_name=str(document_name).strip(),
+            )
+            removed = lifecycle_result.removed_chunks if lifecycle_result.ok else 0
+        else:
+            removed = await pipeline.memory_skill.delete_document(
+                user_id=username,
+                collection=sanitize_collection_name(collection),
+                document_id=str(document_id).strip(),
+                document_name=str(document_name).strip(),
+            )
         target_view = str(view or "").strip().lower()
         if removed > 0:
             if target_view == "map":
@@ -2684,6 +3231,20 @@ def register_memories_routes(
             return JSONResponse(content={"ok": False, "error": "memory_inactive"}, status_code=503)
         if not collection or not point_id:
             return JSONResponse(content={"ok": False, "error": "missing_target"}, status_code=400)
+        lifecycle_factory = getattr(pipeline.memory_skill, "document_lifecycle_service", None)
+        if callable(lifecycle_factory):
+            lifecycle = lifecycle_factory()
+            if await lifecycle.point_is_document(owner=username, collection=collection, point_id=point_id):
+                return JSONResponse(
+                    content={
+                        "ok": False,
+                        "error": _memory_routes_text(
+                            lang, "documents.section_delete_rejected", "Individual document sections cannot be deleted — please delete the whole document.",
+                        ),
+                        "management_url": _memory_admin_route("/memories/documents"),
+                    },
+                    status_code=409,
+                )
         ok = await pipeline.memory_skill.delete_memory_point(
             user_id=username,
             collection=collection,
@@ -2714,14 +3275,33 @@ def register_memories_routes(
             return JSONResponse(content={"ok": False, "error": "memory_inactive"}, status_code=503)
         if not collection or not (document_id or document_name):
             return JSONResponse(content={"ok": False, "error": "missing_target"}, status_code=400)
-        removed = await pipeline.memory_skill.delete_document(
-            user_id=username,
-            collection=collection,
-            document_id=document_id,
-            document_name=document_name,
-        )
+        lifecycle_factory = getattr(pipeline.memory_skill, "document_lifecycle_service", None)
+        lifecycle_result = None
+        if callable(lifecycle_factory):
+            lifecycle_result = await lifecycle_factory().delete_document(
+                owner=username,
+                collection=collection,
+                document_id=document_id,
+                document_name=document_name,
+            )
+            removed = lifecycle_result.removed_chunks if lifecycle_result.ok else 0
+        else:
+            removed = await pipeline.memory_skill.delete_document(
+                user_id=username,
+                collection=collection,
+                document_id=document_id,
+                document_name=document_name,
+            )
         return JSONResponse(
-            content={"ok": removed > 0, "collection": collection, "document_id": document_id, "document_name": document_name, "removed": removed},
+            content={
+                "ok": removed > 0,
+                "collection": collection,
+                "document_id": document_id,
+                "document_name": document_name,
+                "removed": removed,
+                "operation_id": str(getattr(lifecycle_result, "operation_id", "") or ""),
+                "error": str(getattr(lifecycle_result, "error", "") or ""),
+            },
             status_code=200 if removed > 0 else 404,
         )
 
@@ -2996,6 +3576,7 @@ def register_memories_routes(
                 user_id=username,
                 document=prepared,
                 base_collection=target_collection,
+                original_bytes=raw,
             )
             if not result.success:
                 raise ValueError(result.error or _msg(lang, "Dokument konnte nicht importiert werden.", "Could not import document."))

@@ -233,7 +233,8 @@ def build_config_support_helpers(deps: ConfigSupportHelperDeps) -> ConfigSupport
             kind_label = str(item.get("kind_label", "")).strip()
             label_core = f"{title} · {ref}" if title and title != ref else ref
             label = f"{label_core} · {kind_label}" if kind_label else label_core
-            options.append({"ref": ref, "label": label})
+            detail = f"{ref} · {kind_label}" if kind_label else ref
+            options.append({"ref": ref, "label": label, "title": title or ref, "detail": detail if title and title != ref else kind_label})   # alpha1174: title/detail for the two-line list rows
         return options
 
     return ConfigSupportHelpers(

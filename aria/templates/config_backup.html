@@ -5,8 +5,8 @@
 {% set config_backup_export_url = config_backup_export_url if config_backup_export_url is defined else module_route_path('config_backup', '/config/backup/export') %}
 {% set config_backup_import_url = config_backup_import_url if config_backup_import_url is defined else module_route_path('config_backup', '/config/backup/import') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-backup-layout ui-clarity-stack">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <p class="ui-page-purpose">{{ tr(request, 'config.backup_page_purpose', 'Here you can download a safe configuration backup, restore one, or export your personal memories.') }}</p>
 
   <div class="ui-action-grid">
@@ -66,6 +66,27 @@
     ) %}
       <p class="hint-text">{{ tr(request, 'config.memory_export_excludes', 'This is not a restore file for ARIA settings and excludes routing and system collections.') }}</p>
       <a class="button-like ui-action-link ui-primary-action" href="{{ memory_export_url }}">{{ icon('download', 'ui-action-icon') }}{{ tr(request, 'config.memory_export_btn', 'Download memory export') }}</a>
+    {% endcall %}
+
+    {% call ui_action_card(
+      tr(request, 'config.document_backup_title', 'Dokument-Backup herunterladen'),
+      tr(request, 'config.document_backup_desc', 'Exportiert das nutzerbezogene Dokument-Manifest und aufbewahrte Quellen mit Prüfsummen. Enthält persönliche Inhalte, aber keine Zugangsdaten und keine Vektoren.'),
+      'document-backup'
+    ) %}
+      <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/backup/export') }}"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="ui-primary-action" type="submit">{{ icon('download', 'ui-action-icon') }}{{ tr(request, 'config.document_backup_download', 'Dokument-Backup herunterladen') }}</button></form>
+    {% endcall %}
+
+    {% call ui_action_card(
+      tr(request, 'config.document_restore_title', 'Dokument-Backup wiederherstellen'),
+      tr(request, 'config.document_restore_desc', 'Prüft Besitzer, Prüfsummen und Speicherquote. Danach wird die Neu-Einbettung mit dem aktuellen Modell angeboten.'),
+      'document-restore'
+    ) %}
+      <form method="post" action="{{ module_route_path('memory_admin_ui', '/memories/documents/backup/restore') }}" enctype="multipart/form-data" class="config-form-grid">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <label for="document-backup-file">{{ tr(request, 'config.document_backup_file', 'Dokument-Backup (.zip)') }}</label>
+        <input id="document-backup-file" type="file" name="document_backup" accept="application/zip,.zip" required>
+        <button type="submit" class="ui-primary-action ui-caution-action">{{ icon('upload', 'ui-action-icon') }}{{ tr(request, 'config.document_restore_button', 'Dokument-Backup prüfen und wiederherstellen') }}</button>
+      </form>
     {% endcall %}
   </div>
 

@@ -16,6 +16,10 @@ Unterstützte Familien:
 - SMTP
 - IMAP
 - MQTT
+- MCP (externe MCP-Server)
+- Coding-Agent-Verbindungen (für Vibe:Lab, an eine bestehende SSH-Verbindung gebunden)
+
+Google Calendar, MQTT, SMTP und IMAP sind in der Oberfläche als «Alpha!» markiert.
 
 ## Metadaten sind wichtig
 
@@ -25,9 +29,9 @@ Pflege:
 - Kurzbeschreibung
 - Aliase
 - Tags
-- Notizen zum Zweck der Verbindung
+- Beschreibung (wofür die Verbindung gedacht ist)
 
-ARIA nutzt diese Informationen für deterministisches Routing, semantisches Routing und LLM-Action-Kontext. Gute Metadaten machen Prompts wie `mein dns server`, `management server` oder `security news` deutlich zuverlässiger.
+ARIA nutzt diese Informationen, damit der Agent die passende Verbindung findet (semantische Suche im Routing-Index), und als Kontext für Aktionen. Der Knopf «Check mit LLM» im Formular kann Metadaten vorschlagen. Gute Metadaten machen Prompts wie `mein dns server`, `management server` oder `security news` deutlich zuverlässiger.
 
 ## Agentic Action Flow
 
@@ -36,7 +40,7 @@ Bei Action-Prompts kann ARIA Connection-Metadaten, Qdrant-Kandidaten, aktuellen 
 ## Beispiele
 
 - SSH: read-only Health- und Disk-Checks
-- SMB/SFTP: Dateien innerhalb erlaubter Pfade listen oder lesen
+- SMB/SFTP: Dateien innerhalb erlaubter Pfade listen, lesen und (mit Guardrails und Bestätigung) schreiben
 - HTTP API: konfigurierte Health-Endpunkte prüfen
 - Discord/Webhook: ausgehende Nachrichten mit Bestätigung
 - RSS: Digests mit Titel, Quelle, Datum, Kurztext und Link

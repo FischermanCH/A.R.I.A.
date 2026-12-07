@@ -35,7 +35,7 @@ from aria.modules.platform_primitives.i18n import I18NStore
 from aria.modules.platform_primitives.connection_refs import resolve_native_connection_arguments
 from aria.modules.platform_primitives.observed_claims import claim_recurrence_text
 from aria.modules.platform_primitives.text_utils import extract_json_object
-from aria.modules.sdk import NativeToolBinding, NativeToolContext
+from aria.modules.sdk import NativeToolBinding, NativeToolContext, NativeToolResult
 
 Completion = Callable[..., Awaitable[Any]]
 StepCheckpoint = Callable[[int, Sequence[str], str], Awaitable[None]]
@@ -1375,6 +1375,7 @@ async def run_native_agent_turn(
     mcp_vision_max_lifetime_images: int = MCP_VISION_MAX_IMAGES_PER_JOB,
     connection_settings: Any = None,
     trace_detail_level: str = "full",
+    user_content: Sequence[Mapping[str, Any]] | None = None,
 ) -> NativeAgentOutcome:
     resolved_completion = completion or getattr(import_module("litellm"), "acompletion")
     trace_token = _TRACE_DETAIL_LEVEL.set(
@@ -1383,6 +1384,7 @@ async def run_native_agent_turn(
     try:
         loop_task = asyncio.create_task(_run_native_agent_loop(
         message=message,
+        user_content=user_content,
         user_id=user_id,
         turn_id=turn_id,
         llm_config=llm_config,
@@ -1499,6 +1501,7 @@ async def _run_native_agent_loop(
     mcp_vision_max_live_images: int = MCP_VISION_MAX_IMAGES_PER_TURN,
     mcp_vision_max_lifetime_images: int = MCP_VISION_MAX_IMAGES_PER_JOB,
     connection_settings: Any = None,
+    user_content: Sequence[Mapping[str, Any]] | None = None,
 ) -> NativeAgentOutcome:
     restored_state = dict(resume_state or {})
     max_steps = max(max_steps, int(restored_state.get("budget_max_steps") or 0))
@@ -1561,11 +1564,11 @@ async def _run_native_agent_loop(
             # Job telemetry is observational and must never alter agent execution.
             return
 
-    async def invoke_tool(binding: NativeToolBinding, arguments: Mapping[str, Any]) -> Any:
+    async def invoke_tool(binding: NativeToolBinding, arguments: Mapping[str, Any], *, provenance_turn_id: str = "") -> Any:
         started_at = time.perf_counter()
         try:
             return await binding.handler(
-                NativeToolContext(user_id=user_id, auth_role=auth_role, request_id=turn_id), arguments,
+                NativeToolContext(user_id=user_id, auth_role=auth_role, request_id=provenance_turn_id or turn_id), arguments,
             )
         finally:
             tool_timings.append((
@@ -1813,7 +1816,7 @@ async def _run_native_agent_loop(
                 "native_confirmation_claim_refused", clear_confirmation_affordance=True,
             )
         try:
-            result = await invoke_tool(binding, pending.frozen_arguments)
+            result = await invoke_tool(binding, pending.frozen_arguments, provenance_turn_id=pending.request_id)
             activity = dict(result.activity) if result.activity else None
             result_failed = _tool_result_failed(result)
             tool_detail_lines.extend(
@@ -1870,6 +1873,8 @@ async def _run_native_agent_loop(
     history_messages = _normalize_recent_history_messages(
         recent_history, current_message=message,
     )
+    if user_content and history_messages and history_messages[-1].get("role") == "user":
+        history_messages[-1]["content"] = [dict(item) for item in user_content]
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": (
             "Answer directly only for general conversation that needs no data. Use only the tools offered in this turn; "
@@ -2226,6 +2231,39 @@ async def _run_native_agent_loop(
                 continue
             if resolution is not None:
                 call = replace(call, arguments=dict(resolution.arguments))
+            if binding.preflight is not None:
+                try:
+                    preflight_result = await binding.preflight(
+                        NativeToolContext(
+                            user_id=user_id, auth_role=auth_role, request_id=turn_id,
+                        ),
+                        call.arguments,
+                    )
+                except Exception as exc:
+                    preflight_result = NativeToolResult(
+                        json.dumps({
+                            "status": "preflight_failed",
+                            "message": f"{type(exc).__name__}: {str(exc)[:180]}",
+                        }, ensure_ascii=True, sort_keys=True),
+                        call.name,
+                    )
+                if preflight_result is not None:
+                    tool_result = str(preflight_result.content or "")
+                    messages.append({
+                        "role": "tool", "tool_call_id": call.call_id,
+                        "content": tool_result,
+                    })
+                    used_tool_names.append(call.name)
+                    used_intents.append(str(preflight_result.intent or call.name))
+                    tool_timings.append((call.name, 0))
+                    _write_trace(trace_root, turn_id, {
+                        "turn_id": turn_id, "step_index": step_index, "goal": message,
+                        "offered_tools": offered_tools, "chosen_tool": call.name,
+                        "tool_arguments": call.arguments, "tool_result": tool_result,
+                        "final_outcome": "continue", "reason": "native_tool_preflight",
+                    })
+                    await checkpoint(step_index, (call.name,), tool_result)
+                    continue
             if binding.contract.effect == "mutating" and binding.contract.confirmation_required:
                 if not _valid_arguments(binding.contract.input_schema, call.arguments):
                     tool_result = json.dumps({
@@ -2257,6 +2295,7 @@ async def _run_native_agent_loop(
                     user_id=user_id, token=token, tool_name=call.name,
                     frozen_arguments=dict(call.arguments), preview=preview,
                     request_message=message,
+                    request_id=turn_id,
                     now=float(time.time() if now is None else now),
                 )
                 provider_calls += 1

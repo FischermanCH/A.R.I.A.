@@ -39,6 +39,7 @@ MODULE_MANIFEST: dict[str, Any] = {
         "_stats_check_block.html",
         "activities.html",
         "_stats_pricing_panel.html",
+        "_stats_coding_agent_costs.html",
     ],
     "tests": [
         "tests/test_stats_routes.py",

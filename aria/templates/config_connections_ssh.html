@@ -37,6 +37,7 @@
     </form>
   {% endcall %}
   {% elif connection_page_type == 'detail' and selected_ref %}
+  <p class="hint-text"><a href="/config/security/standard-guardrails">{{ standard_guardrail_count }} {{ tr(request, 'config.standard_guardrails_active', 'Standard-Guardrail aktiv') }}</a></p>
   {% call connection_settings(tr(request, 'config_conn.edit_existing_title', 'Verbindung bearbeiten'), tr(request, 'config_conn.edit_existing_profile_hint', 'Host, Nutzer, Schlüssel, Freigabeliste, Schutzregel und Metadaten dieses SSH-Profils.'), 'manage-existing') %}
     {% set selected_guardrail_ref = selected.guardrail_ref %}{% include "_connection_guardrail_summary.html" %}
     <form method="post" action="{{ ssh_save_path }}" class="editor-form" autocomplete="off">

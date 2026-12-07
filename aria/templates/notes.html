@@ -11,6 +11,11 @@
 {% set documents_notes_export_prefix = module_route_prefix_path('notes', '/notes/export') %}
 <main class="notes-app-shell">
   {% set editor_mode = create_mode or selected_note %}
+  {% set page_header_title = tr(request, 'notes.title', 'Notizen') %}
+  {% set page_header_purpose = tr(request, 'notes.purpose', 'Notizen erfassen, ordnen und wiederfinden.') %}
+  {% set page_header_action_href = documents_notes_path ~ '?folder=' ~ (selected_folder|urlencode) ~ '&view=' ~ (notes_view|urlencode) ~ '&new=1' %}
+  {% set page_header_action_label = tr(request, 'notes.new_title', 'Neue Notiz') %}
+  {% include "_page_header.html" %}
   {% if error_message %}
   <section class="notes-feedback-strip">
     <div class="alert err">{{ error_message }}</div>
@@ -24,14 +29,6 @@
 
   <section class="notes-explorer-shell">
     <aside class="notes-sidebar">
-      <div class="notes-sidebar-head">
-        <div>
-          <p class="notes-kicker">{{ tr(request, 'notes.title', 'Notizen') }}</p>
-          <h2>{{ tr(request, 'notes.title', 'Notizen') }}</h2>
-        </div>
-        <a class="notes-sidebar-create" href="{{ documents_notes_path }}?folder={{ selected_folder|urlencode }}&view={{ notes_view|urlencode }}&new=1">{{ icon('plus', 'ui-action-icon') }}<span>{{ tr(request, 'notes.new_title', 'Neue Notiz') }}</span></a>
-      </div>
-
       <form method="get" action="{{ documents_notes_path }}" class="notes-search-form">
         <input type="hidden" name="folder" value="{{ selected_folder }}">
         <input type="hidden" name="view" value="{{ notes_view }}">

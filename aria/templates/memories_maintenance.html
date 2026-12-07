@@ -7,7 +7,7 @@
 {% set memory_learning_suggestions_reset_path = module_route_path('memory_admin_ui', '/memories/maintenance/reset-learning-suggestions') %}
 {% set memory_legacy_learning_cleanup_path = module_route_path('memory_admin_ui', '/memories/maintenance/cleanup-legacy-learning') %}
 <main class="config-layout memory-maintenance-layout memory-domain-shell">
-  {% include "_memories_nav.html" %}
+  {% set nav_section_id = 'memory' %}{% include "_section_tab_bar.html" %}
   {% if focus not in ['reset', 'cleanup', 'reindex'] and error_message %}
   <section class="floating-card">
     <div class="alert err">{{ error_message }}</div>

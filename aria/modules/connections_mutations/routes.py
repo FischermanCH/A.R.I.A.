@@ -80,6 +80,7 @@ def register_connection_mutation_routes(app: FastAPI, deps: ConnectionMutationRo
         alert_skill_errors: str = Form("0"),
         alert_connection_changes: str = Form("0"),
         alert_system_events: str = Form("0"),
+        alert_vibelab_events: str = Form("0"),
     ) -> RedirectResponse:
         return await deps.discord_save(
             request,
@@ -96,6 +97,7 @@ def register_connection_mutation_routes(app: FastAPI, deps: ConnectionMutationRo
             alert_skill_errors,
             alert_connection_changes,
             alert_system_events,
+            alert_vibelab_events,
         )
 
     register_sftp_mutation_route(app, sftp_save=deps.sftp_save)

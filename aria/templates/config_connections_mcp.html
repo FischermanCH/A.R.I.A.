@@ -8,8 +8,8 @@
 {% set mcp_reconnect_path = required_module_route_path('config_ui', '/config/connections/mcp/reconnect') %}
 {% set mcp_delete_path = required_module_route_path('config_ui', '/config/connections/mcp/delete') %}
 <main class="config-layout connections-clean-layout connections-surface-layout connection-{{ connection_page_type }}" data-ui-page-type="{{ connection_page_type }}">
-  {% include "_connections_nav.html" %}
-  {% include "_connections_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   {% if connection_page_type == 'overview' %}
   <a class="button-link subtle-link ui-action-link" data-ui-back-link="true" href="{{ page_return_to }}">← {{ tr(request, 'config_conn.back_to_hub', 'Back to connection overview') }}</a>
   <p class="ui-page-purpose connection-page-purpose">{{ tr(request, 'mcp_admin.overview_purpose', 'Hier verwaltest du externe MCP-Server und siehst ihren Verbindungsstatus.') }}</p>

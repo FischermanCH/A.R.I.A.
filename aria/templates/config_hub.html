@@ -2,13 +2,15 @@
 {% from "_icons.html" import icon %}
 {% block page_body %}
 <main class="config-layout config-domain-layout config-domain-overview-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% set page_header_title = tr(request, 'config.overview_title', 'Einstellungen') %}
+  {% set page_header_purpose = tr(request, 'config.overview_subtitle', 'Der zentrale Hub für Systemlogik, Verhalten, Sicherheit und administrative ARIA-Werkzeuge.') %}
+  {% include "_page_header.html" %}
   <section class="floating-card config-domain-links config-domain-links-compact">
     <div class="admin-nav-groups settings-nav-groups">
       {% for group in config_hub_groups(request) %}
-      <section class="admin-nav-group settings-nav-group" data-config-hub-group="{{ group.id }}">
-        <div class="admin-nav-group-summary">
+      <details class="admin-nav-group settings-nav-group" data-config-hub-group="{{ group.id }}" data-config-card-count="{{ group['items']|length }}">
+        <summary class="admin-nav-group-summary">
           <span class="admin-nav-group-copy">
             <h2>
               {% if group.landing_href %}
@@ -20,8 +22,11 @@
               {{ tr(request, group.title_key, group.title_fallback) }}
               {% endif %}
             </h2>
+            <p>{{ tr(request, group.desc_key, group.desc_fallback) }}</p>
+            <small>{% if group['items']|length == 1 %}{{ tr(request, 'config.group_card_count_one', '1 card') }}{% else %}{{ tr(request, 'config.group_card_count', '{count} cards')|replace('{count}', group['items']|length|string) }}{% endif %}</small>
           </span>
-        </div>
+          <span class="admin-nav-group-caret" aria-hidden="true">›</span>
+        </summary>
         <div class="config-submenu admin-nav-group-grid">
           {% for item in group['items'] %}
           <a class="config-submenu-item{% if item.active %} is-active{% endif %}" href="{{ item.href }}">
@@ -33,7 +38,7 @@
           </a>
           {% endfor %}
         </div>
-      </section>
+      </details>
       {% endfor %}
     </div>
   </section>

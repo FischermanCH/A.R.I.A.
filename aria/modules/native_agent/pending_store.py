@@ -29,6 +29,7 @@ class NativePendingAction:
     frozen_arguments: dict[str, Any]
     preview: str
     request_message: str
+    request_id: str
     created_at: float
 
 
@@ -74,6 +75,10 @@ class NativePendingStore:
                 connection.execute(
                     "ALTER TABLE native_pending_actions ADD COLUMN request_message TEXT NOT NULL DEFAULT ''"
                 )
+            if "request_id" not in columns:
+                connection.execute(
+                    "ALTER TABLE native_pending_actions ADD COLUMN request_id TEXT NOT NULL DEFAULT ''"
+                )
 
     @staticmethod
     def _row(row: sqlite3.Row | None) -> NativePendingAction | None:
@@ -89,12 +94,13 @@ class NativePendingStore:
             user_id=str(row["user_id"]), token=str(row["token"]),
             tool_name=str(row["tool_name"]), frozen_arguments=arguments,
             preview=str(row["preview"]), request_message=str(row["request_message"]),
+            request_id=str(row["request_id"]),
             created_at=float(row["created_at"]),
         )
 
     def put(
         self, *, user_id: str, token: str, tool_name: str,
-        frozen_arguments: dict[str, Any], preview: str, request_message: str = "",
+        frozen_arguments: dict[str, Any], preview: str, request_message: str = "", request_id: str = "",
         now: float | None = None,
     ) -> NativePendingAction:
         created_at = float(time.time() if now is None else now)
@@ -102,16 +108,17 @@ class NativePendingStore:
             user_id=str(user_id), token=str(token).lower(), tool_name=str(tool_name),
             frozen_arguments=json.loads(json.dumps(frozen_arguments, ensure_ascii=True)),
             preview=str(preview), request_message=_sanitize_request_message(request_message),
+            request_id=str(request_id or "").strip()[:180],
             created_at=created_at,
         )
         with self._connect() as connection:
             connection.execute(
                 """INSERT OR REPLACE INTO native_pending_actions
-                (user_id, token, tool_name, frozen_arguments, preview, request_message, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (user_id, token, tool_name, frozen_arguments, preview, request_message, request_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (pending.user_id, pending.token, pending.tool_name,
                  json.dumps(pending.frozen_arguments, ensure_ascii=True, sort_keys=True),
-                 pending.preview, pending.request_message, pending.created_at),
+                 pending.preview, pending.request_message, pending.request_id, pending.created_at),
             )
         return pending
 

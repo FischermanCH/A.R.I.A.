@@ -1,0 +1,14 @@
+{% macro composer_row(textarea_id, placeholder, send_label, rows='', send_id='', send_class='', placeholder_short='') %}
+<div class="composer-row" data-chat-composer>
+  <div class="textarea-wrap">
+    <div class="vibelab-image-chips" data-vibelab-image-chips></div>
+    <textarea id="{{ textarea_id }}" name="message" placeholder="{{ placeholder }}"{% if placeholder_short %} data-placeholder-short="{{ placeholder_short }}"{% endif %} required{% if rows %} rows="{{ rows }}"{% endif %}></textarea>
+  </div>
+  <div class="composer-side">
+    <div class="composer-actions">
+      {{ caller() }}
+      <button{% if send_id %} id="{{ send_id }}"{% endif %}{% if send_class %} class="{{ send_class }}"{% endif %} type="submit">{{ send_label }}</button>
+    </div>
+  </div>
+</div>
+{% endmacro %}

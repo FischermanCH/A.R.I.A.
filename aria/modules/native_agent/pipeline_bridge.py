@@ -253,6 +253,9 @@ async def run_native_agent_first_stage(
     usage_callback: Any = None,
     resume_state: dict[str, Any] | None = None,
     language: str = "en",
+    user_content: list[dict[str, Any]] | None = None,
+    turn_tool_bindings: tuple[Any, ...] = (),
+    exclusive_turn_tool_bindings: bool = False,
 ) -> PipelineResult | None:
     bridge_started_at = time.perf_counter()
     if not native_agent_enabled(owner.settings):
@@ -317,9 +320,16 @@ async def run_native_agent_first_stage(
                 f"server={server or '-'} backoff_s={max(0, int(getattr(report, 'backoff_seconds', 0) or 0))}"
             )
     bindings_started_at = time.perf_counter()
-    bindings = assemble_native_tools(
+    bindings = () if exclusive_turn_tool_bindings else assemble_native_tools(
         MODULE_MANIFESTS, runtime_owner=owner, enabled_rollout_flags=enabled_flags,
     )
+    if turn_tool_bindings:
+        existing_names = {binding.contract.name for binding in bindings}
+        additions = tuple(
+            binding for binding in turn_tool_bindings
+            if binding.contract.name not in existing_names
+        )
+        bindings = tuple(sorted((*bindings, *additions), key=lambda binding: (binding.contract.order, binding.contract.name)))
     bindings_ms = max(0, int((time.perf_counter() - bindings_started_at) * 1000))
     filter_started_at = time.perf_counter()
     bindings = filter_tools_by_configured_connections(bindings, owner.settings)
@@ -445,6 +455,7 @@ async def run_native_agent_first_stage(
         max_steps=int(getattr(config, "native_agent_max_steps", 32) or 32),
         max_provider_calls=int(getattr(config, "native_agent_max_provider_calls", 32) or 32),
         language=language,
+        user_content=user_content,
     )
     duration_ms = int((time.perf_counter() - start) * 1000)
     meter_snapshot: dict[str, Any] = {}

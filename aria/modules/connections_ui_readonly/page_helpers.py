@@ -169,6 +169,13 @@ def build_connection_page_helpers(deps: ConnectionPageHelperDeps) -> ConnectionP
         settings = _get_settings()
         normalized_page_type = _normalize_connection_page_type(page_type)
         return_to = _connection_parent_url(request)
+        standard_guardrail_count = 0
+        if kind == "ssh" and connection_ref:
+            states = getattr(getattr(settings, "security", None), "standard_guardrails", {}) or {}
+            state = states.get("coding_agents_vibelab_only") if isinstance(states, dict) else None
+            enabled = bool(getattr(state, "enabled", True)) if state is not None else True
+            exceptions = set(getattr(state, "connection_exceptions", ()) or ()) if state is not None else set()
+            standard_guardrail_count = int(enabled and connection_ref not in exceptions)
         return {
             "title": settings.ui.title,
             "username": _get_username_from_request(request),
@@ -191,6 +198,7 @@ def build_connection_page_helpers(deps: ConnectionPageHelperDeps) -> ConnectionP
             ),
             "connection_mode_create_url": connection_canonical_url(kind, "create"),
             "return_to": return_to,
+            "standard_guardrail_count": standard_guardrail_count,
         }
 
     def render_connection_page(
@@ -219,6 +227,10 @@ def build_connection_page_helpers(deps: ConnectionPageHelperDeps) -> ConnectionP
         )
         builder_kwargs.setdefault("lang", str(getattr(request.state, "lang", "de") or "de"))
         context.update(context_builder(**builder_kwargs))
+        # Connection kind pages belong to the Connections section; without this
+        # the shared tab bar falls back to the Settings section (R18 parent
+        # mismatch: canonical 'connections' vs rendered 'settings').
+        context.setdefault("connections_nav", "types")
         if isinstance(context.get("connection_intro"), dict):
             context["connection_intro"] = dict(context["connection_intro"])
             context["connection_intro"]["back_url"] = (

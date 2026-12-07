@@ -6,7 +6,7 @@ connections:
     srv-main:
       title: "Main Server"
       description: "SSH connection example"
-      host: "10.0.0.10"
+      host: "192.0.2.10"
       port: 22
       user: "admin"
       key_path: "/app/data/ssh_keys/srv-main_ed25519"

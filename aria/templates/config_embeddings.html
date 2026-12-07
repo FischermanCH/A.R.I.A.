@@ -9,11 +9,22 @@
 {% set config_ui_embeddings_save_path = module_route_path('config_ui', '/config/embeddings/save') %}
 {% set config_ui_embeddings_profile_save_path = module_route_path('config_ui', '/config/embeddings/profile/save') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-embeddings-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <p class="ui-page-purpose">{{ tr(request, 'config_embed.page_purpose', 'Hier verwaltest du das Embedding-Profil für semantische Suche, Erinnerungen und Dokumente.') }}</p>
 
   <div class="alert warn embedding-model-warning"><strong>{{ tr(request, 'config_embed.vector_invalidation_warning_title', 'Achtung beim Modellwechsel') }}</strong><br>{{ tr(request, 'config_embed.vector_invalidation_warning', 'Ein anderes Embedding-Modell macht alle bereits gespeicherten Vektoren unbrauchbar. Erinnerungen, Dokumente und Routing-Indizes müssen danach vollständig neu eingebettet beziehungsweise aufgebaut werden.') }}</div>
+
+  {% if document_embedding_pending %}
+  <div class="alert warn" id="document-embedding-pending">
+    <strong>{{ tr(request, 'config_embed.document_pending_title', 'Dokument-Modellwechsel ausstehend') }}</strong><br>
+    {{ tr(request, 'config_embed.document_pending_body', 'Das neue Modell wird erst aktiviert, nachdem die Dokumente vollständig in eine geprüfte Schatten-Generation eingebettet wurden.') }}
+    <br>{{ document_embedding_pending.document_count or 0 }} {{ tr(request, 'config_embed.document_pending_documents', 'Dokumente') }} ·
+    {{ document_embedding_pending.source_gap_count or 0 }} {{ tr(request, 'config_embed.document_pending_gaps', 'ohne aufbewahrte Quelle') }}
+    · {{ tr(request, 'config_embed.document_pending_cost', 'geschätzte Kosten') }}: {% if document_embedding_pending.estimated_cost is none %}{{ tr(request, 'config_embed.document_pending_cost_unknown', 'unbekannt') }}{% else %}{{ document_embedding_pending.estimated_cost_label }} USD{% endif %}
+    <br><a href="{{ module_route_path('memory_admin_ui', '/memories/documents') }}">{{ tr(request, 'config_embed.document_pending_action', 'Dokument-Reindex prüfen und starten') }}</a>
+  </div>
+  {% endif %}
 
   <section class="floating-card config-domain-section">
     {% with

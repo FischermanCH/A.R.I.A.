@@ -1,0 +1,25 @@
+{% extends "page_types/settings_page.html" %}
+{% from "_icons.html" import icon %}
+{% block page_header %}<section class="config-card connection-overview-shell"><header class="connection-overview-header"><div><h1>{{ config_page_heading }}</h1><p class="ui-page-purpose connection-page-purpose">{{ tr(request, 'config.standard_guardrail_page_hint', 'Built-in safety rules that remain active below chat confirmations.') }}</p></div><a class="button-like ui-secondary-action" data-ui-back-link="true" href="/config/security">{{ icon('arrow_left', 'ui-action-icon') }}{{ tr(request, 'config.standard_guardrail_back', 'Back to security') }}</a></header>{% if error_message %}<div class="alert err">{{ error_message }}</div>{% endif %}{% if saved %}<div class="alert ok">{{ tr(request, 'config.saved', 'Configuration saved.') }}</div>{% endif %}{% if info_message %}<div class="alert ok">{{ info_message }}</div>{% endif %}</section>{% endblock %}
+{% block page_body %}
+<main class="config-layout config-domain-layout config-domain-surface-layout ui-clarity-stack">
+  {% include "_section_tab_bar.html" %}
+  {% for rule in standard_guardrails %}
+  <section class="config-card config-domain-section ui-settings-section" id="rule-{{ rule.id }}" data-rule-id="coding_agents_vibelab_only">
+    <div class="connection-card-header"><div><h3>{{ tr(request, 'config.standard_guardrail_agent_title', 'Coding-Agents nur im Vibe:Lab') }}</h3><p>{{ tr(request, 'config.standard_guardrail_agent_desc', 'Blockiert Coding-Agent-Programme außerhalb kontrollierter Vibe:Lab-Projekte.') }}</p></div><span class="status-chip {{ 'status-ok' if rule.enabled else 'status-warn' }}">{{ tr(request, 'common.enabled', 'Aktiv') if rule.enabled else tr(request, 'common.disabled', 'Aus') }}</span></div>
+    <p class="hint-text">{{ tr(request, 'config.standard_guardrail_terminal_note', 'Eine Chat-Bestätigung kann diese Regel nicht übersteuern.') }}</p>
+    <form method="post" action="/config/security/standard-guardrails/save" class="editor-form">
+      <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="rule_id" value="{{ rule.id }}"><input type="hidden" name="mode" value="toggle">
+      {% for ref in rule.connection_exceptions %}<input type="hidden" name="connection_exceptions" value="{{ ref }}">{% endfor %}
+      <label class="inline-check"><input type="checkbox" name="enabled" value="1" {% if rule.enabled %}checked{% endif %}>{{ tr(request, 'config.standard_guardrail_enabled', 'Regel aktiv') }}</label>
+      <div class="alert warn">{{ tr(request, 'config.standard_guardrail_warning', 'Das Abschalten erlaubt Coding-Agent-Aufrufe außerhalb kontrollierter Vibe:Lab-Projekte.') }}</div>
+      <label>{{ tr(request, 'config.standard_guardrail_confirm', 'Zum Abschwächen Regel-ID eingeben') }}<input name="confirmation" autocomplete="off" placeholder="{{ rule.id }}"></label>
+      <button type="submit" class="ui-primary-action">{{ tr(request, 'common.save', 'Speichern') }}</button>
+    </form>
+    <h4>{{ tr(request, 'config.standard_guardrail_exceptions', 'Ausnahmen pro Verbindung') }}</h4>
+    <ul class="vibelab-guardrail-exceptions">{% for ref in rule.connection_exceptions %}<li><code>{{ ref }}</code><form method="post" action="/config/security/standard-guardrails/save"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="rule_id" value="{{ rule.id }}"><input type="hidden" name="enabled" value="{{ '1' if rule.enabled else '0' }}"><input type="hidden" name="mode" value="remove"><input type="hidden" name="exception_ref" value="{{ ref }}"><input type="hidden" name="confirmation" value="{{ rule.id }}"><button class="ui-danger-action" type="submit">{{ tr(request, 'common.remove', 'Entfernen') }}</button></form></li>{% else %}<li>{{ tr(request, 'config.standard_guardrail_no_exceptions', 'Keine Ausnahmen.') }}</li>{% endfor %}</ul>
+    <form method="post" action="/config/security/standard-guardrails/save" class="editor-form"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><input type="hidden" name="rule_id" value="{{ rule.id }}"><input type="hidden" name="enabled" value="{{ '1' if rule.enabled else '0' }}"><input type="hidden" name="mode" value="add"><label>{{ tr(request, 'config.standard_guardrail_add_exception', 'Ausnahme hinzufügen') }}<input name="exception_ref" list="guardrail-connection-options" autocomplete="off" required></label><datalist id="guardrail-connection-options">{% for ref in rule.connection_options if ref not in rule.connection_exceptions %}<option value="{{ ref }}">{% endfor %}</datalist><label>{{ tr(request, 'config.standard_guardrail_confirm', 'Zum Abschwächen Regel-ID eingeben') }}<input name="confirmation" required placeholder="{{ rule.id }}"></label><button type="submit" class="ui-secondary-action">{{ tr(request, 'config.standard_guardrail_add_exception', 'Ausnahme hinzufügen') }}</button></form>
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

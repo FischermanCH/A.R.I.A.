@@ -1,6 +1,6 @@
 # ARIA Hilfe: Memory und Stores
 
-Stand: 2026-07-09
+Stand: 2026-11-17
 
 ## Zweck
 
@@ -11,7 +11,7 @@ ARIA nutzt Memory für:
 - stabile Fakten über Nutzer und Umgebung
 - Präferenzen
 - Session-Kontext
-- Rollups über längere Zeiträume
+- ältere Rollups (nur lesbar, es entstehen keine neuen)
 - Dokument-RAG
 - Experience Memory für sichere gelernte Aktionsmuster
 
@@ -36,7 +36,7 @@ Arbeitsgedächtnis für laufende Aufgaben und frühere Turns.
 
 ### Rollups
 
-Verdichtete Wochen-/Monats- oder Arbeitskontexte. Rollups helfen, ohne alle alten Chatdetails in jeden Prompt zu ziehen.
+Ältere Wochen-/Monats-Rollups bleiben lesbar, es werden aber keine neuen mehr erzeugt. Sie lassen sich im Aktivitätsjournal in verdichtete Kurzfassungen übernehmen.
 
 ### Dokument-Collections
 
@@ -52,9 +52,8 @@ Recall kombiniert je nach Anfrage:
 
 1. direkte Fakten/Präferenzen
 2. Session-Kontext
-3. Rollups
-4. Dokument-Guides und passende Chunks
-5. Experience Memory für Aktionsplanung
+3. Dokument-Guides und passende Chunks
+4. Experience Memory für Aktionsplanung
 
 Chat-Details zeigen Quellen, Collection und Chunk-Referenzen, wenn Dokument-Recall genutzt wurde.
 
@@ -64,12 +63,15 @@ Chat-Details zeigen Quellen, Collection und Chunk-Referenzen, wenn Dokument-Reca
 - `/memories/import` für neue Dokumente und Memory-Importe
 - `/memories/auto-memory` für das persönliche Modell mit wirksamen und historischen Angaben
 - `/memories/activity-journal` für kompakte, nutzergetrennte Kurzfassungen abgeschlossener Tool-Aktivitäten und Agent-Jobs
-- `/memories/maintenance` für technische Pflege, Reindex und das gezielte Aufräumen alter Lern-Collections
+- `/memories/create` zum manuellen Erfassen eines Eintrags
+- `/memories/documents` zum Verwalten importierter Dokumente (Konsistenzprüfung, Reindex, Sicherung/Wiederherstellung)
+- `/memories/maintenance` für technische Pflege, Reindex, Memory-Setup (Qdrant), JSON-Export, das Zurücksetzen von Lernvorschlägen und das gezielte Aufräumen alter Lern-Collections
+- `/memories/config` für das Memory-Setup (Qdrant-URL, API-Schlüssel, Collections und Reindex-Zeitplan; nur Admin)
 - `/config/embeddings` für Embedding-Modell und Sicherheitsabfrage bei vorhandenem Memory
 
 ### Persönliches Modell
 
-ARIA kann eine ausdrückliche Merk-Bitte direkt als persönliche Angabe speichern. Dauerhafte Vorlieben kann der servereigene Lernpfad nach wiederholter Nennung über eine separate Schaltfläche anbieten. ARIA fragt nicht selbst im Antworttext nach dem Speichern.
+ARIA kann eine ausdrückliche Merk-Bitte als persönliche Angabe speichern; das Speichern läuft über eine Bestätigung. Dauerhafte Vorlieben kann der servereigene Lernpfad nach wiederholter Nennung über eine separate Schaltfläche anbieten. ARIA fragt nicht selbst im Antworttext nach dem Speichern.
 
 `/memories/auto-memory` zeigt wirksame und historische persönliche Angaben. Dort lassen sich Werte korrigieren, Angaben aussetzen, reaktivieren oder gezielt löschen. Technische IDs bleiben in einem eingeklappten Expertenbereich.
 
@@ -79,9 +81,9 @@ Zeitfenster werden automatisch durchgesetzt: geplante und abgelaufene Claims ble
 
 ### Aktivitätsjournal
 
-Das Aktivitätsjournal speichert nur kurze, redigierte Angaben zu abgeschlossenen Tool-Turns und Agent-Jobs: Ziel, verwendete Tools und Verbindungen, Ergebnisstatus und einen kurzen Ergebnissatz. Roh-Ausgaben, Datei- oder Dokumentinhalte, Bilder, Prompts und Zugangsdaten gehören nicht in diesen Speicher. Das Journal wird nie automatisch in einen Modell-Prompt eingefügt; ARIA kann es nur bei Bedarf über das nutzergetrennte Lese-Tool abfragen. Die Aufbewahrung ist standardmäßig 90 Tage, bewusst aufbewahrte und ausdrücklich übernommene Alt-Rollups sind von der automatischen Bereinigung ausgenommen.
+Das Aktivitätsjournal speichert nur kurze, redigierte Angaben zu abgeschlossenen Tool-Turns und Agent-Jobs: Ziel, verwendete Tools und Verbindungen, Ergebnisstatus und einen kurzen Ergebnissatz. Roh-Ausgaben, Datei- oder Dokumentinhalte, Bilder, Prompts und Zugangsdaten gehören nicht in diesen Speicher. Das Journal wird nie automatisch in einen Modell-Prompt eingefügt; ARIA kann es nur bei Bedarf über das nutzergetrennte Lese-Tool abfragen. Die Aufbewahrung ist standardmässig 90 Tage, bewusst aufbewahrte und ausdrücklich übernommene Alt-Rollups sind von der automatischen Bereinigung ausgenommen.
 
-Korrekturen ersetzen Claims nachvollziehbar statt sie still zu überschreiben. Ziele und Projekte besitzen eigene Aktionen zum Pausieren, Fortsetzen, Abschließen und Wiederöffnen; Session-Scope bleibt in Session Memory.
+Korrekturen ersetzen Claims nachvollziehbar statt sie still zu überschreiben. Ziele und Projekte besitzen eigene Aktionen zum Pausieren, Fortsetzen, Abschliessen und Wiederöffnen; Session-Scope bleibt in Session Memory.
 
 ### Gedächtnis-Browser
 
@@ -92,7 +94,7 @@ Der Gedächtnis-Browser ist die grafische Pflege- und Debug-Ansicht für ARIAs Q
 - Auf der Eintrittsseite ist nichts ausgewählt; der Inspector zeigt alle Collections.
 - Collection-Ebenen zeigen zuerst darunterliegende Dokumente oder Entries. Erst eine Ebene tiefer werden die zugehörigen Chunks sichtbar.
 - Dokument-Collections zeigen Dokumente und danach deren Chunks. Andere Collections zeigen Entries und deren Memory-Punkte.
-- Einzelne Chunks, Points und Dokumente können im Browser gelöscht werden. Inhalte werden bewusst nicht inline editiert, weil Änderungen ein Re-Embedding brauchen; sicherer ist löschen und neu erfassen.
+- Einzelne Memory-Einträge (Points) und ganze Dokumente lassen sich im Browser löschen (nur Admin). Einzelne Dokument-Abschnitte (Chunks) können nicht gelöscht werden; lösche das ganze Dokument und importiere es neu. Inhalte werden bewusst nicht inline editiert, weil Änderungen ein Re-Embedding brauchen; sicherer ist löschen und neu erfassen.
 
 ### Struktur und semantische Nähe
 
@@ -108,14 +110,14 @@ Memory- und Dokumenteinträge tragen einen Embedding-Fingerprint. Dadurch mischt
 
 ## Vergessen
 
-Einträge können direkt in `/memories` gelöscht werden. Im Chat kann ARIA explizite Vergessenswünsche erkennen, sollte aber bei destruktiven Operationen bestätigen.
+Einträge können direkt in `/memories` gelöscht werden. Im Chat kann ARIA persönliche Angaben nach Bestätigung vergessen. Löschst du eine Chat-Runde, zeigt ARIA vorher, wie viele damit verknüpfte Memory-Einträge mitvergessen werden; erst nach deiner Bestätigung werden Nachrichten und diese Einträge entfernt.
 
 ## Warum Antworten manchmal dünn wirken
 
 - Memory ist deaktiviert oder Qdrant nicht erreichbar
 - Embedding-Modell wurde gewechselt und alte Einträge passen nicht mehr
 - zu wenige oder falsche Erinnerungen existieren
-- die Anfrage ist eher ein Action-Prompt und wird vor RAG in den Agentic Action Flow geleitet
+- die Anfrage ist eher eine Aktion, der Agent nutzt dann Werkzeuge statt Memory-Recall
 - Top-K oder Recall-Grenzen sind zu konservativ
 
 ## Test-Hinweise

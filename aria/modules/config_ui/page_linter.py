@@ -8,8 +8,16 @@ import re
 from typing import Any, Iterable, Mapping, Sequence
 
 
-RULE_IDS = tuple(f"R{number}" for number in range(1, 19)) + tuple(f"R{number}" for number in range(25, 33))
+RULE_IDS = tuple(f"R{number}" for number in range(1, 19)) + tuple(f"R{number}" for number in range(25, 35))
 THEME_RULE_IDS = tuple(f"R{number}" for number in range(19, 25))
+STYLE_RULE_IDS = ("STYLE1", "STYLE2", "STYLE3", "STYLE4")
+
+_STYLE_PATTERNS = {
+    "STYLE1": re.compile(r"@media\b", re.IGNORECASE),
+    "STYLE2": re.compile(r"(?<!min-)\b(?:height|max-height)\s*:\s*\d+(?:\.\d+)?px\b", re.IGNORECASE),
+    "STYLE3": re.compile(r"position\s*:\s*fixed\b", re.IGNORECASE),
+    "STYLE4": re.compile(r"z-index\s*:\s*-?\d+\b", re.IGNORECASE),
+}
 
 _GERMAN_STOP_WORDS = frozenset(
     {
@@ -51,6 +59,38 @@ _ABSTRACT_STATS_PHRASES = (
     "Passive status",
     "ARIA is serving this page locally.",
 )
+
+_KNOWN_NON_LAYOUT_HEADING_CLASSES = frozenset({
+    "agent-job-card-header", "section-heading", "ui-section-heading",
+})
+
+
+def find_undefined_template_layout_classes(
+    template_paths: Sequence[Path], stylesheet_paths: Sequence[Path],
+) -> list[str]:
+    """Find static layout/header classes with no CSS definition.
+
+    This intentionally inspects only literal class tokens. Dynamic Jinja
+    fragments cannot be execution authority for the check. The three named
+    exceptions are established inner component headings, not page layout
+    shells; their layout comes from their parent component.
+    """
+
+    css = "\n".join(path.read_text(encoding="utf-8") for path in stylesheet_paths if path.exists())
+    candidates: set[str] = set()
+    for path in template_paths:
+        text = path.read_text(encoding="utf-8")
+        for attr in re.findall(r"class=[\"']([^\"']+)[\"']", text):
+            for token in attr.split():
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", token):
+                    continue
+                if token == "ui-page-heading" or token.endswith(("-heading", "-hero", "-header", "-shell")):
+                    candidates.add(token)
+    missing = []
+    for token in sorted(candidates - _KNOWN_NON_LAYOUT_HEADING_CLASSES):
+        if not re.search(r"\." + re.escape(token) + r"(?=[\s,{:.#>+~\[])", css):
+            missing.append(token)
+    return missing
 
 
 def detect_german_ui_terms(
@@ -109,6 +149,50 @@ class PageLintResult:
     @property
     def passed(self) -> bool:
         return not self.blocking_findings
+
+
+def count_style_violations(path: Path) -> dict[str, int]:
+    """Count device-layer declarations that are forbidden in page CSS."""
+
+    text = path.read_text(encoding="utf-8")
+    return {rule: len(pattern.findall(text)) for rule, pattern in _STYLE_PATTERNS.items()}
+
+
+def lint_style_sources(
+    paths: Sequence[Path], *, device_layer: Path, exceptions: Mapping[str, Any] | None = None,
+) -> PageLintResult:
+    """Fail on new/increased shell violations; the dedicated device layer is exempt."""
+
+    rows = exceptions.get("entries", ()) if isinstance(exceptions, Mapping) else ()
+    allowed: dict[tuple[str, str], int] = {}
+    for row in rows if isinstance(rows, list) else ():
+        if not isinstance(row, Mapping):
+            continue
+        name = str(row.get("path") or "").strip()
+        counts = row.get("counts") if isinstance(row.get("counts"), Mapping) else {}
+        for rule in STYLE_RULE_IDS:
+            allowed[(name, rule)] = int(counts.get(rule) or 0)
+    findings: list[PageLintFinding] = []
+    device_resolved = device_layer.resolve()
+    for path in paths:
+        if path.resolve() == device_resolved:
+            continue
+        try:
+            name = path.resolve().relative_to(Path.cwd().resolve()).as_posix()
+        except ValueError:
+            name = path.as_posix()
+        counts = count_style_violations(path)
+        known = any(key[0] == name for key in allowed)
+        for rule, count in counts.items():
+            baseline = allowed.get((name, rule), 0)
+            if count > baseline:
+                message = f"{count} violations exceed checked-in baseline {baseline}"
+                findings.append(PageLintFinding(name, rule, message, False, ""))
+        if not known and any(counts.values()):
+            # The per-rule findings above carry the actionable counts; this
+            # marker makes the no-new-file contract explicit for reports.
+            findings.append(PageLintFinding(name, "STYLE1", "new style exception file", False, ""))
+    return PageLintResult(len(paths), STYLE_RULE_IDS, tuple(findings))
 
 
 def _truth(snapshot: Mapping[str, Any], key: str, default: bool = False) -> bool:
@@ -175,6 +259,8 @@ def _page_findings(snapshot: Mapping[str, Any]) -> Iterable[tuple[str, str]]:
         yield "R6", f"duplicated text block: {str(value)[:100]}"
     for value in _rows(snapshot, "summary_body_duplicates"):
         yield "R6", f"summary text repeated in section body: {str(value)[:100]}"
+    for value in _rows(snapshot, "undefined_layout_classes"):
+        yield "R34", f"template layout class has no loaded CSS definition: {str(value)[:100]}"
     for value in _rows(snapshot, "abstract_denied_terms"):
         yield "R6", f"abstract status text on owner page: {str(value)[:100]}"
     for value in _rows(snapshot, "visible_technical_ids"):
@@ -252,6 +338,10 @@ def _page_findings(snapshot: Mapping[str, Any]) -> Iterable[tuple[str, str]]:
                 f"chat renders {rendered_user_turns} user bubbles for "
                 f"{expected_user_turns} persisted user turns"
             )
+    for value in _rows(snapshot, "adjacent_inline_text_issues"):
+        yield "R33", f"adjacent inline text has no visible spacing: {str(value)[:120]}"
+    for value in _rows(snapshot, "vibelab_navigation_issues"):
+        yield "R33", f"VibeLab navigation issue: {str(value)[:120]}"
 
 
 def lint_page_snapshots(
@@ -335,10 +425,10 @@ def _json_payload(result: PageLintResult) -> dict[str, Any]:
 
 def render_markdown(result: PageLintResult) -> str:
     lines = [
-        "# Page linter 0.1.0-alpha1007",
+        "# Page linter 0.1.0-alpha1014",
         "",
         f"- Pages: {result.pages}",
-        f"- Rules: {len(result.rule_ids)} (R1–R18, R25–R32)",
+        f"- Rules: {len(result.rule_ids)} (R1–R18, R25–R33)",
         f"- Result: {'PASS' if result.passed else 'FAIL'}",
         f"- Blocking findings: {len(result.blocking_findings)}",
         f"- Reviewed allow-list findings: {len(result.findings) - len(result.blocking_findings)}",
@@ -375,7 +465,7 @@ def write_theme_reports(
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# Theme linter 0.1.0-alpha1007",
+        "# Theme linter 0.1.0-alpha1014",
         "",
         f"- Rendered page/theme combinations: {result.pages}",
         f"- Themes: {len(themes)} ({', '.join(themes)})",

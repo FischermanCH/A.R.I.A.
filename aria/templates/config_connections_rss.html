@@ -10,7 +10,7 @@
   {% set rss_ui_save_path = required_module_route_path('rss_ui', '/config/connections/rss/save') %}
   {% set rss_ui_suggest_metadata_path = required_module_route_path('rss_ui', '/config/connections/rss/suggest-metadata') %}
   {% include "_connection_page_intro.html" %}
-  {% include "_connection_mode_nav.html" %}
+  {% include "_section_tab_bar.html" %}
 
   {% if connection_page_type == 'overview' %}
   <section class="config-card connection-inventory" data-connection-inventory="rss">

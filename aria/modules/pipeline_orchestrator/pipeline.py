@@ -4,8 +4,10 @@ import asyncio
 import inspect
 import json
 import logging
+import os
 import re
 import time
+import yaml
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -16,7 +18,7 @@ from aria.modules.platform_primitives.bounded_decision import BoundedDecisionCli
 from aria.modules.pipeline_orchestrator.agent_jobs import AgentJobRecord, AgentJobStore
 from aria.modules.capability_context.store import CapabilityContextStore
 from aria.modules.connections_catalog.catalog import connection_kind_label
-from aria.modules.configuration_foundations.config import RoutingLanguageConfig, Settings
+from aria.modules.configuration_foundations.config import EmbeddingsConfig, RoutingLanguageConfig, Settings
 from aria.modules.pipeline_contracts.context_assembler import ContextAssembler
 from aria.modules.pipeline_contracts.context_contracts import RuntimeOutcomeFrame
 from aria.modules.pipeline_contracts.context_contracts import TurnFrame
@@ -320,6 +322,19 @@ class Pipeline(
                 self._track_agent_job_task(task)
             except RuntimeError:
                 pass
+        if outcome == "requested" and before is not None and before.user_id == user_id:
+            state = before.resume_state or {}
+            if str(state.get("job_kind") or "") == "document_reindex" and self.memory_skill is not None:
+                run = self.memory_skill.document_lifecycle_service().store.get_reindex_run(str(state.get("run_id") or "")) or {}
+                try:
+                    task = asyncio.create_task(
+                        self.memory_skill.document_lifecycle_service()._remove_shadow_collections(
+                            run.get("shadow_collections") or []
+                        )
+                    )
+                    self._track_agent_job_task(task)
+                except RuntimeError:
+                    pass
         return outcome
 
     def request_agent_job_pause(self, user_id: str, job_id: str) -> str:
@@ -346,6 +361,141 @@ class Pipeline(
                     pass
 
         task.add_done_callback(release)
+
+    def start_document_reindex_job(
+        self, *, user_id: str, collection: str = "", language: str = "de",
+        embedding_client: EmbeddingClient | None = None,
+        target_model: str = "", target_fingerprint: str = "",
+        target_api_base: str = "", target_timeout_seconds: int = 60,
+        price_per_million_tokens: float | None = None,
+    ) -> str:
+        if self.memory_skill is None:
+            raise RuntimeError("document_memory_unavailable")
+        job_id = f"document-reindex-{uuid4().hex}"
+        store = self.get_agent_job_store()
+        store.create(
+            job_id=job_id, user_id=user_id,
+            goal=(f"Dokumente neu einbetten: {collection}" if collection else "Alle Dokumente neu einbetten"),
+            status="detached", worker_id=str(os.getpid()),
+        )
+
+        async def run() -> None:
+            service = self.memory_skill.document_lifecycle_service()
+            target_client = embedding_client or self.embedding_client
+            try:
+                result = await service.run_reindex_job(
+                    owner=user_id, job_id=job_id, job_store=store,
+                    embedding_client=target_client,
+                    target_model=target_model or target_client._resolve_model(),
+                    target_fingerprint=target_fingerprint or target_client.fingerprint(),
+                    target_api_base=target_api_base or str(target_client.api_base or ""),
+                    target_timeout_seconds=int(target_timeout_seconds or target_client.timeout_seconds),
+                    price_per_million_tokens=price_per_million_tokens,
+                    activation_callback=(
+                        lambda: self._activate_pending_document_embedding(user_id, target_fingerprint or target_client.fingerprint())
+                    ),
+                    collection=collection,
+                )
+                if result.get("status") == "paused":
+                    record = store.get(job_id)
+                    await self._notify_agent_job_paused(
+                        store=store, job_id=job_id, user_id=user_id, language=language,
+                        step_index=len(record.step_log) if record else 0,
+                    )
+                elif result.get("status") in {"done", "cancelled"}:
+                    await self._notify_agent_job_terminal(
+                        store=store, job_id=job_id, user_id=user_id, language=language,
+                        status=str(result.get("status")), result=str(result.get("result") or result.get("status")),
+                    )
+            except Exception as exc:
+                await self._notify_agent_job_terminal(
+                    store=store, job_id=job_id, user_id=user_id, language=language,
+                    status="error", result=f"document_reindex_failed: {type(exc).__name__}",
+                )
+
+        task = asyncio.create_task(run(), name=f"aria-document-reindex-{job_id}")
+        self._track_agent_job_task(task)
+        return job_id
+
+    def _pending_document_embedding_client(self, state: dict[str, Any]) -> EmbeddingClient:
+        raw: dict[str, Any] = {}
+        if self._config_path.is_file():
+            loaded = yaml.safe_load(self._config_path.read_text(encoding="utf-8")) or {}
+            raw = loaded if isinstance(loaded, dict) else {}
+        pending = raw.get("document_embedding_pending", {})
+        if not isinstance(pending, dict):
+            pending = {}
+        active_embeddings = raw.get("embeddings", {})
+        if not isinstance(active_embeddings, dict):
+            active_embeddings = {}
+        uses_pending = bool(pending) and str(pending.get("fingerprint") or "") == str(state.get("target_fingerprint") or "")
+        api_key = str((pending if uses_pending else active_embeddings).get("api_key") or "")
+        secure_getter = getattr(self, "_native_agent_secure_store_getter", None)
+        if callable(secure_getter):
+            secure = secure_getter(raw)
+            if secure is not None:
+                api_key = secure.get_secret(
+                    "document_embedding_pending.api_key" if uses_pending else "embeddings.api_key",
+                    default=api_key,
+                )
+        config = EmbeddingsConfig(
+            model=str(state.get("target_model") or pending.get("model") or self.embedding_client.model),
+            api_base=str(state.get("target_api_base") or pending.get("api_base") or "") or None,
+            api_key=api_key,
+            timeout_seconds=int(state.get("target_timeout_seconds") or pending.get("timeout_seconds") or 60),
+        )
+        return EmbeddingClient(config, usage_meter=self.usage_meter)
+
+    def _activate_pending_document_embedding(self, user_id: str, fingerprint: str) -> None:
+        if not self._config_path.is_file():
+            raise RuntimeError("document_embedding_config_missing")
+        loaded = yaml.safe_load(self._config_path.read_text(encoding="utf-8")) or {}
+        raw = loaded if isinstance(loaded, dict) else {}
+        pending = raw.get("document_embedding_pending", {})
+        if not isinstance(pending, dict):
+            return
+        if str(pending.get("owner") or "") != str(user_id) or str(pending.get("fingerprint") or "") != str(fingerprint):
+            raise RuntimeError("document_embedding_pending_mismatch")
+        api_key = str(pending.get("api_key") or "")
+        previous_yaml = yaml.safe_dump(raw, allow_unicode=True, sort_keys=False)
+        secure_getter = getattr(self, "_native_agent_secure_store_getter", None)
+        secure = secure_getter(raw) if callable(secure_getter) else None
+        previous_api_key = ""
+        if secure is not None:
+            previous_api_key = secure.get_secret("embeddings.api_key", default="")
+            api_key = secure.get_secret("document_embedding_pending.api_key", default=api_key)
+            if api_key:
+                secure.set_secret("embeddings.api_key", api_key)
+        raw.setdefault("embeddings", {})
+        raw["embeddings"].update({
+            "model": str(pending.get("model") or ""),
+            "api_base": str(pending.get("api_base") or "") or None,
+            "api_key": "" if secure is not None else api_key,
+            "timeout_seconds": int(pending.get("timeout_seconds") or 60),
+        })
+        profile_name = str(pending.get("profile_name") or "")
+        if profile_name:
+            raw.setdefault("profiles", {}).setdefault("active", {})["embeddings"] = profile_name
+        raw.setdefault("memory", {})
+        raw["memory"]["embedding_fingerprint"] = str(fingerprint)
+        raw["memory"]["embedding_model"] = str(pending.get("resolved_model") or pending.get("model") or "")
+        raw.pop("document_embedding_pending", None)
+        temp_path = self._config_path.with_name(self._config_path.name + ".document-reindex.tmp")
+        temp_path.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        os.chmod(temp_path, 0o600)
+        os.replace(temp_path, self._config_path)
+        reload_callback = getattr(self, "_runtime_reload_callback", None)
+        if callable(reload_callback):
+            try:
+                reload_callback()
+            except Exception:
+                rollback_path = self._config_path.with_name(self._config_path.name + ".document-reindex.rollback.tmp")
+                rollback_path.write_text(previous_yaml, encoding="utf-8")
+                os.chmod(rollback_path, 0o600)
+                os.replace(rollback_path, self._config_path)
+                if secure is not None:
+                    secure.set_secret("embeddings.api_key", previous_api_key)
+                raise
 
     async def _notify_agent_job_paused(
         self, *, store: AgentJobStore, job_id: str, user_id: str,
@@ -401,6 +551,7 @@ class Pipeline(
                 ],
                 request_id=str((record.resume_state or {}).get("turn_id") or "") if record else "",
                 event_key=event_key,
+                **(dict(record.delivery_context or {}) if record is not None else {}),
             )
             if inspect.isawaitable(emitted):
                 await emitted
@@ -421,6 +572,7 @@ class Pipeline(
         notifier = getattr(self, "_agent_job_notifier", None)
         if not callable(notifier):
             return
+        record = store.get(job_id)
         safe_job_id = "".join(
             character for character in str(job_id) if character.isalnum() or character in "_-"
         )[:64]
@@ -449,6 +601,7 @@ class Pipeline(
             ],
             request_id=str(snapshot.get("turn_id") or ""),
             event_key=f"confirmation#{token}",
+            **(dict(record.delivery_context or {}) if record is not None else {}),
         )
         if inspect.isawaitable(emitted):
             await emitted
@@ -476,6 +629,57 @@ class Pipeline(
             state = store.claim_resume(job_id, user_id=user_id)
         if state is None:
             return "not_running"
+        if str(state.get("job_kind") or "") == "document_reindex":
+            if self.memory_skill is None:
+                store.set_terminal(job_id, status="error", result="document_memory_unavailable")
+                return "not_running"
+
+            async def resume_document_reindex() -> None:
+                service = self.memory_skill.document_lifecycle_service()
+                target_client = self._pending_document_embedding_client(state)
+                try:
+                    result = await service.run_reindex_job(
+                        owner=user_id, job_id=job_id, job_store=store,
+                        embedding_client=target_client,
+                        target_model=str(state.get("target_model") or target_client._resolve_model()),
+                        target_fingerprint=str(state.get("target_fingerprint") or target_client.fingerprint()),
+                        target_api_base=str(state.get("target_api_base") or target_client.api_base or ""),
+                        target_timeout_seconds=int(state.get("target_timeout_seconds") or target_client.timeout_seconds),
+                        price_per_million_tokens=(
+                            float(state["price_per_million_tokens"])
+                            if state.get("price_per_million_tokens") is not None else None
+                        ),
+                        activation_callback=(
+                            lambda: self._activate_pending_document_embedding(
+                                user_id, str(state.get("target_fingerprint") or target_client.fingerprint())
+                            )
+                        ),
+                        collection=str(state.get("collection") or ""), run_id=str(state.get("run_id") or ""),
+                    )
+                    if result.get("status") == "paused":
+                        record = store.get(job_id)
+                        await self._notify_agent_job_paused(
+                            store=store, job_id=job_id, user_id=user_id,
+                            language=str(state.get("language") or "de"),
+                            step_index=len(record.step_log) if record else 0,
+                        )
+                    elif result.get("status") in {"done", "cancelled"}:
+                        await self._notify_agent_job_terminal(
+                            store=store, job_id=job_id, user_id=user_id,
+                            language=str(state.get("language") or "de"),
+                            status=str(result.get("status")), result=str(result.get("result") or result.get("status")),
+                        )
+                except Exception as exc:
+                    await self._notify_agent_job_terminal(
+                        store=store, job_id=job_id, user_id=user_id,
+                        language=str(state.get("language") or "de"), status="error",
+                        result=f"document_reindex_failed: {type(exc).__name__}",
+                    )
+
+            task = asyncio.create_task(resume_document_reindex(), name=f"aria-document-reindex-resume-{job_id}")
+            self._track_agent_job_task(task)
+            store.clear_resume_state(job_id, user_id=user_id)
+            return "started"
         message = str(state.get("original_message") or before.goal)
         language = str(state.get("language") or "en")
         auth_role = str(state.get("auth_role") or "")
@@ -742,6 +946,11 @@ class Pipeline(
         if not callable(notifier):
             return
         safe_result = _bounded_agent_job_notice_result(result)
+        # Every job in this store is an LLM/native-agent run (Vibe:Lab coding runs use their own
+        # agent_sessions path and never reach this notice), so a finished job's answer is shown in
+        # FULL inline in the chat, with the job link kept for the step details. Only partial/
+        # warning/error notices stay bounded. (alpha1105: no source_surface/chat_id gating — both
+        # gates wrongly hid real answers behind the link in alpha1103/1104.)
         safe_job_id = "".join(
             character for character in str(job_id) if character.isalnum() or character in "_-"
         )[:64]
@@ -758,15 +967,9 @@ class Pipeline(
                 )
                 badge_icon = "⚠️"
             else:
-                warning_text = ""
-                text = self._pipeline_text(
-                    language,
-                    "agent_job_done_notice",
-                    "✅ Background task finished: {result}{warning}\n\n{link}",
-                    result=safe_result,
-                    warning=warning_text,
-                    link=link,
-                )
+                # Render the answer in full (bounded only against pathological size), with the job
+                # link kept for the step details.
+                text = f"{_bounded_agent_job_notice_result(result, limit=12000)}\n\n{link}"
                 badge_icon = "✅"
         elif status == "cancelled":
             text = self._pipeline_text(
@@ -822,6 +1025,11 @@ class Pipeline(
             "badge_details": details,
             "request_id": str(terminal_result.request_id or "") if terminal_result is not None else "",
             "event_key": "terminal",
+            **({
+                key: value
+                for key, value in dict(record.delivery_context or {}).items()
+                if key in {"source_surface", "project_id", "pane_id"}
+            } if record is not None else {}),
         }
         store.set_notice_payload(job_id, "terminal", payload)
         reserved = store.reserve_notice(job_id, "terminal")
@@ -1387,6 +1595,10 @@ class Pipeline(
         recent_history: list[dict[str, Any]] | None = None,
         auth_role: str = "",
         confirmation_token: str = "",
+        user_content: list[dict[str, Any]] | None = None,
+        turn_tool_bindings: tuple[Any, ...] = (),
+        exclusive_turn_tool_bindings: bool = False,
+        job_delivery_context: dict[str, object] | None = None,
     ) -> PipelineResult:
         start = time.perf_counter()
         timing = StageTimingLedger(enabled=self._routing_debug_enabled())
@@ -1401,6 +1613,9 @@ class Pipeline(
             "recent_history": recent_history,
             "confirmation_token": confirmation_token,
             "language": language or "en",
+            "user_content": user_content,
+            "turn_tool_bindings": turn_tool_bindings,
+            "exclusive_turn_tool_bindings": bool(exclusive_turn_tool_bindings),
         }
         if str(confirmation_token or "").strip():
             native_agent_result = await run_native_agent_first_stage(self, **native_kwargs)
@@ -1562,17 +1777,19 @@ class Pipeline(
 
             task = asyncio.create_task(run_native_job(), name=f"aria-agent-job-{job_id}")
             self._track_agent_job_task(task)
+            store = self.get_agent_job_store()
+            store.create(
+                job_id=job_id, user_id=user_id, goal=message,
+                status="running", worker_id=worker_id,
+                delivery_context=job_delivery_context,
+            )
             budget = float(getattr(getattr(self.settings, "agentic_loop", object()), "async_agent_job_sync_budget_seconds", 25.0) or 25.0)
             budget = min(89.0, max(0.01, budget))
             try:
                 native_agent_result = await asyncio.wait_for(asyncio.shield(task), timeout=budget)
             except TimeoutError:
                 state["detached"] = True
-                store = self.get_agent_job_store()
-                store.create(
-                    job_id=job_id, user_id=user_id, goal=message,
-                    status="detached", worker_id=worker_id,
-                )
+                store.set_detached(job_id, user_id=user_id)
                 for step_index, tool_names, outcome_summary in buffered_steps:
                     store.append_step(
                         job_id, step_index=step_index, tool_names=tool_names,
@@ -1583,8 +1800,7 @@ class Pipeline(
                 text = self._pipeline_text(
                     language,
                     "agent_job_detached",
-                    "The task is continuing in the background. Job ID: {job_id}. "
-                    "Status: [View job →](/jobs/panel#job-{job_id})",
+                    "The task is continuing in the background.",
                     job_id=job_id,
                 )
                 detached_result = PipelineResult(
@@ -1601,8 +1817,37 @@ class Pipeline(
                 return self._finalize_process_result(
                     detached_result, start=start, timing=timing, language=language,
                 )
+            except Exception as exc:
+                store.set_terminal(
+                    job_id, status="error", result=str(exc) or type(exc).__name__,
+                )
+                raise
         if native_agent_result is not None:
-            return self._finalize_process_result(native_agent_result, start=start, timing=timing, language=language)
+            final_result = self._finalize_process_result(
+                native_agent_result, start=start, timing=timing, language=language,
+            )
+            if str(confirmation_token or "").strip():
+                return final_result
+            failed = bool(final_result.skill_errors)
+            terminal_text = (
+                ",".join(final_result.skill_errors)
+                if failed else final_result.text
+            )
+            store.set_journal_context(
+                job_id,
+                connection_kinds=final_result.journal_connection_kinds,
+                connection_refs=final_result.journal_connection_refs,
+                mcp_servers=final_result.journal_mcp_servers,
+            )
+            if state.get("usage"):
+                store.set_usage(job_id, dict(state["usage"]))
+            store.set_terminal(
+                job_id, status="error" if failed else "done", result=terminal_text,
+            )
+            final_result.agent_job_id = job_id
+            return final_result
+        if not str(confirmation_token or "").strip():
+            store.set_terminal(job_id, status="error", result="native_agent_disabled")
         degraded = PipelineResult(
             request_id=request_id,
             text="The native agent is disabled for this turn.",

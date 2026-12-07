@@ -1,29 +1,46 @@
 {% extends "page_types/overview_page.html" %}
 {% from "_icons.html" import icon %}
+{% from "_chat_composer.html" import composer_row %}
 {% block page_body %}
 {% set initial_message_count = chat_history|length if chat_history else 0 %}
 {% set initial_chat_state = 'compact' if initial_message_count <= 1 else 'expanded' %}
 {% set chat_submit_path = module_route_path('chat_execution_composition', '/chat') %}
 {% set chat_progress_path = module_route_path('chat_execution_composition', '/chat/progress') %}
 {% set chat_history_clear_path = module_route_path('chat_execution_composition', '/chat/history/clear') %}
-<main class="chat-layout chat-layout-fill" data-chat-state="{{ initial_chat_state }}">
-  {% if debug_mode %}
-  <div class="chat-meta-header">
-    <div class="chat-status-cluster">
-      <span class="chat-status">🧷 {{ tr(request, 'chat.debug_login_session', 'Login-Session') }} <code>{{ active_session_id }}</code></span>
+<main class="chat-layout chat-layout-fill ui-memory-stage-surface ui-chat-stage" data-chat-state="{{ initial_chat_state }}">
+  <details class="chat-switcher" data-chat-switcher>
+    {% set switcher_title = active_chat.title if active_chat else tr(request, 'chat.new_chat', 'Neuer Chat') %}<summary><span class="chat-switcher-title" title="{{ switcher_title|e }}">{{ switcher_title|truncate(24, True, '…') }}</span> <span aria-hidden="true">▾</span></summary>
+    <div class="chat-switcher-panel" data-aria-popover-panel>
+      <form method="get" action="/chats"><input type="search" name="q" placeholder="{{ tr(request, 'chat_management.search_short', 'Chats suchen') }}" aria-label="{{ tr(request, 'chat_management.search', 'Chats durchsuchen') }}"></form>
+      <form method="post" action="/chats/new"><button type="submit" class="ui-secondary-action">+ {{ tr(request, 'chat_management.new_chat', 'Neuer Chat') }}</button></form>
+      <div class="chat-switcher-list" data-chat-switcher-list>
+      {% for key, label in [('pinned', tr(request, 'chat_management.pinned', 'Angeheftet')), ('today', tr(request, 'chat_management.today', 'Heute')), ('week', tr(request, 'chat_management.last_week', 'Letzte 7 Tage')), ('older', tr(request, 'chat_management.older', 'Älter'))] %}{% set rows = chat_groups[key] %}
+      {% if rows %}<section><h3>{{ label }}</h3>{% for chat in rows %}
+        <div class="chat-switcher-row" data-chat-row="{{ chat.id }}">
+          <form method="post" action="/chats/{{ chat.id }}/activate"><button type="submit" class="chat-switcher-choice{% if active_chat and active_chat.id == chat.id %} is-active{% endif %}">{{ chat.title }}</button></form>
+          <form hidden data-chat-inline-rename method="post" action="/chats/{{ chat.id }}/action"><input type="hidden" name="action" value="rename"><input name="title" value="{{ chat.title }}" aria-label="{{ tr(request, 'chat_management.new_title', 'Neuer Titel') }}"></form>
+          <details data-chat-row-menu><summary aria-label="{{ tr(request, 'chat_management.actions_for', 'Aktionen für') }} {{ chat.title }}">⋯</summary><div class="chat-switcher-actions chat-row-menu-panel" data-aria-popover-panel>
+            <button type="button" data-chat-rename>{{ tr(request, 'chat_management.rename', 'Umbenennen') }}</button>
+            <form method="post" action="/chats/{{ chat.id }}/action"><input type="hidden" name="action" value="pin"><input type="hidden" name="pinned" value="{{ 0 if chat.pinned else 1 }}"><button>{{ tr(request, 'chat_management.unpin', 'Lösen') if chat.pinned else tr(request, 'chat_management.pin', 'Anheften') }}</button></form>
+            <form method="post" action="/chats/{{ chat.id }}/action"><input type="hidden" name="action" value="archive"><button>{{ tr(request, 'chat_management.archive', 'Archivieren') }}</button></form>
+            <form method="post" action="/chats/{{ chat.id }}/action" onsubmit="return confirm('{{ tr(request, 'chat_management.delete_confirm', 'Chat endgültig löschen?') }}')"><input type="hidden" name="action" value="delete"><button class="danger-button">{{ tr(request, 'chat_management.delete', 'Löschen') }}</button></form>
+          </div></details>
+        </div>
+      {% endfor %}</section>{% endif %}
+      {% endfor %}</div>
+      <a href="/chats">{{ tr(request, 'chat_management.all_chats', 'Alle Chats') }}</a>
     </div>
-    <small class="hint-text">{{ tr(request, 'chat.debug_day', 'Tag') }}: <code>{{ active_memory_day }}</code> · {{ tr(request, 'chat.debug_role', 'Rolle') }}: <code>{{ auth_role }}</code></small>
-  </div>
-  {% endif %}
+  </details>
   <div class="chat-box-wrap">
     <section class="chat-box" id="messages" data-chat-user-turns-expected="{{ chat_history | selectattr('role', 'equalto', 'user') | list | length if chat_history else 0 }}">
       {% if chat_history %}
         {% for item in chat_history %}
-        <article class="msg msg-{{ item.role }}" data-ui-user-content{% if item.role == 'user' %} data-chat-user-turn="true"{% endif %}{% if item.agent_job_id %} data-agent-job-id="{{ item.agent_job_id }}" data-agent-job-notice="{{ 'true' if item.agent_job_notice else 'false' }}" data-agent-job-state="{{ item.badge_intent|e }}" data-agent-job-event-key="{{ (item.agent_job_event_key or '')|e }}"{% endif %}>
+        <article class="msg msg-{{ item.role }}{% if item.role == 'assistant' %} vibelab-result{% endif %}" data-turn-id="{{ item.turn_id or '' }}"{% if item.role == 'assistant' %} data-chat-result{% endif %} data-ui-user-content{% if item.role == 'user' %} data-chat-user-turn="true"{% endif %}{% if item.agent_job_id %} data-agent-job-id="{{ item.agent_job_id }}" data-agent-job-notice="{{ 'true' if item.agent_job_notice else 'false' }}" data-agent-job-state="{{ item.badge_intent|e }}" data-agent-job-event-key="{{ (item.agent_job_event_key or '')|e }}"{% endif %}>
           {% if item.role == "assistant" %}
+          {% set badge_intent = item.badge_intent %}{% set agent_job_event_key = item.agent_job_event_key %}{% set agent_job_id = item.agent_job_id %}{% set agent_job_notice = item.agent_job_notice %}{% include "_chat_result_header.html" %}
           <div class="msg-text" data-safe-markdown="true">{{ render_assistant_message_html(item.text) }}</div>
           {% else %}
-          <p>{{ item.text }}</p>
+          <p>{{ item.text }}</p><details class="chat-turn-menu" data-chat-row-menu><summary aria-label="{{ tr(request, 'chat_management.turn_actions', 'Rundenaktionen') }}">⋯</summary><div class="chat-row-menu-panel" data-aria-popover-panel><button class="danger-button" type="button" data-turn-action="round">{{ tr(request, 'chat_management.delete_round', 'Runde löschen') }}</button><button class="danger-button" type="button" data-turn-action="from-here">{{ tr(request, 'chat_management.delete_from_here', 'Ab hier löschen') }}</button><button type="button" data-turn-action="edit">{{ tr(request, 'chat_management.edit_resend', 'Bearbeiten & neu senden') }}</button></div></details>
           {% endif %}
           {% if item.display_timestamp %}<time class="chat-message-time" datetime="{{ item.timestamp|e }}">{{ item.display_timestamp }}</time>{% endif %}
           {% if item.role == "assistant" and item.agent_job_id and not item.agent_job_notice and item.agent_job_id not in terminal_agent_job_ids %}
@@ -51,7 +68,7 @@
           {% elif item.role == "assistant" and item.agent_job_id and item.badge_intent == 'agent_job_awaiting_confirmation' %}
           <div class="msg-actions agent-job-inline-controls" data-agent-job-controls data-agent-job-id="{{ item.agent_job_id|e }}">
             <button type="button" class="js-agent-job-action ui-primary-action" data-agent-job-action="confirm">✅ {{ tr(request, 'agent_jobs.confirm', 'Ausführen') }}</button>
-            <button type="button" class="js-agent-job-action ui-secondary-action" data-agent-job-action="decline">✖ {{ tr(request, 'agent_jobs.decline', 'Ablehnen') }}</button>
+            <button type="button" class="js-agent-job-action ui-secondary-danger" data-agent-job-action="decline">✖ {{ tr(request, 'agent_jobs.decline', 'Ablehnen') }}</button>
             <button type="button" class="js-agent-job-action danger-button" data-agent-job-action="cancel">⏹ {{ tr(request, 'agent_jobs.cancel', 'Abbrechen') }}</button>
             <button type="button" class="js-agent-job-action ui-secondary-action" data-agent-job-action="correct">✏️ {{ tr(request, 'agent_jobs.correct', 'Korrigieren') }}</button>
           </div>
@@ -98,12 +115,7 @@
     method="post"
   >
     <label class="sr-only" for="message">{{ tr(request, 'chat.message_label', 'Nachricht') }}</label>
-    <div class="composer-row">
-      <div class="textarea-wrap">
-        <textarea id="message" name="message" placeholder="{{ tr(request, 'chat.placeholder', 'Nachricht eingeben...') }}" required></textarea>
-      </div>
-      <div class="composer-side">
-        <div class="composer-actions">
+    {% call composer_row('message', tr(request, 'chat.placeholder', 'Nachricht eingeben...'), tr(request, 'chat.send', 'Senden'), send_id='send-btn', placeholder_short=tr(request, 'chat.placeholder_short', 'Nachricht…')) %}
           <div class="chat-actions-menu">
             <button id="chat-actions-toggle" class="ui-secondary-action" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-actions-panel" aria-label="{{ tr(request, 'chat.quick_actions', 'Weitere Aktionen') }}">⋯</button>
             <div id="chat-actions-panel" class="chat-actions-panel" role="menu" hidden>
@@ -114,12 +126,9 @@
               <button id="chat-export-button" role="menuitem" type="button">{{ icon('copy', 'chat-export-icon') }}{{ tr(request, 'chat.export_chat', 'Chat exportieren') }}</button>
             </div>
           </div>
-          <button id="send-btn" type="submit">{{ tr(request, 'chat.send', 'Senden') }}</button>
           <button id="cancel-btn" type="button" class="secondary-btn" data-allow-when-busy="true" hidden>{{ tr(request, 'chat.cancel', 'Abbrechen') }}</button>
           <span id="chat-export-status" class="chat-export-status" aria-live="polite"></span>
-        </div>
-      </div>
-    </div>
+    {% endcall %}
     <section id="chat-queue" class="chat-queue" aria-live="polite" hidden>
       <div class="chat-queue-header">
         <strong id="chat-queue-title">{{ tr(request, 'chat.queue_title', 'Warteschlange') }}</strong>
@@ -141,6 +150,7 @@
   <pre id="chat-layout-debug-values">waiting for viewport…</pre>
 </aside>
 {% endif %}
+<script src="/static/scroll-latest.js?v={{ request.state.release_meta.label|urlencode }}"></script>
 <script src="/static/chat-request-deadline.js?v={{ request.state.release_meta.label|urlencode }}"></script>
 <script>
   (function () {
@@ -232,7 +242,12 @@
       slashClsHint: {{ tr(request, 'chat.slash_cls_hint', 'Lokalen Chatverlauf löschen')|tojson }},
       slashReadCmd: {{ tr(request, 'chat.slash_read_cmd', '/lesen')|tojson }},
       slashStoreCmd: {{ tr(request, 'chat.slash_store_cmd', '/merken')|tojson }},
-      slashRecipeCmd: {{ tr(request, 'chat.slash_skill_cmd', '/recipe')|tojson }}
+      slashRecipeCmd: {{ tr(request, 'chat.slash_skill_cmd', '/recipe')|tojson }},
+      turnDeleteConfirm: {{ tr(request, 'chat_management.turn_delete_confirm', '{turns} Nachrichten löschen und {memories} verknüpfte Memory-Einträge vergessen?')|tojson }},
+      turnDeleted: {{ tr(request, 'chat_management.turn_deleted', 'Runde gelöscht · {turns} Nachrichten')|tojson }},
+      turnMemoriesPending: {{ tr(request, 'chat_management.turn_memories_pending', '· {memories} gelernte Einträge werden vergessen')|tojson }},
+      turnJobsKeep: {{ tr(request, 'chat_management.turn_jobs_keep', '{count} gestartete Hintergrund-Jobs laufen weiter und werden nicht still abgebrochen.')|tojson }},
+      undoCountdown: {{ tr(request, 'chat_management.undo_countdown', 'Rückgängig ({seconds} s)')|tojson }}
     };
     const chatBusyOwner = "chat-request";
     const chatLanguage = {{ (request.state.lang or 'de')|tojson }};
@@ -264,8 +279,10 @@
     let pendingPhaseTimers = [];
     let currentRequestController = null;
     let isChatBusy = false;
+    const activeChatId = {{ ((active_chat or {}).get('id', ''))|tojson }};
     let promptQueue = [];
     let promptQueueId = 1;
+    let promptQueuePersistTimer = null;
     let pendingConfirmation = null;
     let pendingConfirmationTimer = null;
     let queueExpanded = false;
@@ -282,6 +299,10 @@
     };
     let agentJobPollTimer = null;
     let keepMessagesPinnedToLatest = true;
+    const latestScroll = window.ARIALatestScroll.create({
+      container: messages, button: jumpToLatestBtn,
+      phoneMode: usesPhoneDocumentScroll, latestElement: latestMessage, phoneAnchor: form,
+    });
 
     const draftStorageKey = "aria_chat_draft_v1";
 
@@ -382,7 +403,7 @@
         const inputTokens = Number(usage.input_tokens || 0);
         const cacheRead = Number(usage.cache_read_tokens || 0);
         let usageText = totalTokens > 0 ? "≈ " + totalTokens.toLocaleString() + " Tokens" : "";
-        if (usageText && inputTokens > 0) usageText += " (" + Math.round(cacheRead * 100 / inputTokens) + " % aus Cache)";
+        if (usageText && inputTokens > 0) usageText += " (" + {{ tr(request, 'jobs.cache_percent', '{percent} % aus Cache')|tojson }}.replace("{percent}", Math.round(cacheRead * 100 / inputTokens)) + ")";
         if (usage.cost_usd !== undefined && usage.cost_usd !== null) usageText += (usageText ? " · " : "") + "≈ $" + Number(usage.cost_usd).toFixed(4);
         let usageNode = bubble.querySelector("[data-agent-job-usage]");
         if (!usageNode && usageText) {
@@ -574,11 +595,7 @@
       article.dataset.agentJobState = "agent_job_detached";
       const body = document.createElement("div");
       body.className = "msg-text";
-      body.appendChild(document.createTextNode(uiText.agentJobRecovered + " "));
-      const link = document.createElement("a");
-      link.href = "/jobs/panel#job-" + encodeURIComponent(jobId);
-      link.textContent = uiText.agentJobView;
-      body.appendChild(link);
+      body.appendChild(document.createTextNode(uiText.agentJobRecovered));
       const controls = document.createElement("div");
       controls.className = "msg-actions agent-job-inline-controls";
       controls.dataset.agentJobControls = "";
@@ -626,6 +643,7 @@
       agentJobPollTimer = null;
       const pendingIds = pendingAgentJobIds();
       if (!pendingIds.length || Date.now() - agentJobPollStartedAt >= agentJobPollMaxMs) return;
+      let terminalNoticeInserted = false;
       try {
         const statusResponse = await fetch("/jobs", { credentials: "same-origin" });
         if (statusResponse.ok) {
@@ -649,7 +667,15 @@
             if (noticeResponse.ok && noticeResponse.status !== 204) {
               const noticeHtml = await noticeResponse.text();
               if (noticeHtml.trim() && !noticeEventExists(jobId, eventKey) && !noticeStateExists(jobId, noticeState)) {
+                if (["done", "error", "cancelled"].includes(status)) {
+                  messages.querySelectorAll(".msg-assistant[data-agent-job-id]").forEach((article) => {
+                    if (article.dataset.agentJobId === jobId && article.dataset.agentJobNotice === "false") {
+                      article.remove();
+                    }
+                  });
+                }
                 messages.insertAdjacentHTML("beforeend", noticeHtml);
+                if (["done", "error", "cancelled"].includes(status)) terminalNoticeInserted = true;
                 localizeChatTimestamps(messages);
                 updateChatState();
                 scrollMessagesToLatest();
@@ -659,6 +685,9 @@
         }
       } catch (error) {
         // A transient polling failure must not disturb the chat surface.
+      }
+      if (terminalNoticeInserted && !pendingAgentJobIds().length && !isChatBusy && promptQueue.length) {
+        startNextQueuedPrompt();
       }
       scheduleAgentJobPoll();
     }
@@ -766,13 +795,8 @@
       }
       exportButton.disabled = true;
       try {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          await navigator.clipboard.writeText(markdown);
-          if (exportStatus) exportStatus.textContent = uiText.exportChatCopied;
-        } else {
-          downloadChatExport(markdown);
-          if (exportStatus) exportStatus.textContent = uiText.exportChatDownloaded;
-        }
+        const result = await window.ariaCopyText(markdown, exportButton);
+        if (exportStatus) exportStatus.textContent = result.copied ? uiText.exportChatCopied : "Text markiert – mit Teilen/Kopieren übernehmen";
       } catch (error) {
         try {
           downloadChatExport(markdown);
@@ -793,6 +817,45 @@
       const clean = String(text || "").replace(/\s+/g, " ").trim();
       if (clean.length <= 140) return clean;
       return clean.slice(0, 137).trim() + "...";
+    }
+
+    function persistPromptQueue() {
+      if (!activeChatId) return;
+      if (promptQueuePersistTimer) window.clearTimeout(promptQueuePersistTimer);
+      promptQueuePersistTimer = window.setTimeout(async function () {
+        try {
+          await fetch("/chats/" + encodeURIComponent(activeChatId) + "/queue", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken() || "",
+            },
+            body: JSON.stringify({ items: promptQueue.map((item) => item.message) }),
+          });
+        } catch (_) {
+          // The in-memory queue remains usable while persistence is unavailable.
+        }
+      }, 120);
+    }
+
+    async function hydratePromptQueue() {
+      if (!activeChatId) return;
+      try {
+        const response = await fetch("/chats/" + encodeURIComponent(activeChatId) + "/queue", {
+          credentials: "same-origin",
+          headers: { "Accept": "application/json" },
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.ok || !Array.isArray(payload.items)) return;
+        promptQueue = payload.items.filter((item) => typeof item === "string").map((message) => ({
+          id: promptQueueId++, message, displayMessage: message, routedActionPending: "",
+        }));
+        renderPromptQueue();
+      } catch (_) {
+        promptQueue = [];
+        renderPromptQueue();
+      }
     }
 
     function renderPromptQueue() {
@@ -1019,6 +1082,7 @@
       });
       promptQueueId += 1;
       renderPromptQueue();
+      persistPromptQueue();
       return true;
     }
 
@@ -1034,6 +1098,7 @@
       const item = promptQueue.splice(index, 1)[0];
       promptQueue.splice(nextIndex, 0, item);
       renderPromptQueue();
+      persistPromptQueue();
     }
 
     function deleteQueuedPrompt(id) {
@@ -1041,6 +1106,7 @@
       if (index < 0) return;
       promptQueue.splice(index, 1);
       renderPromptQueue();
+      persistPromptQueue();
     }
 
     function editQueuedPrompt(id) {
@@ -1060,12 +1126,14 @@
         displayMessage: clean,
       };
       renderPromptQueue();
+      persistPromptQueue();
     }
 
     function startNextQueuedPrompt() {
       if (isChatBusy || !promptQueue.length) return;
       const next = promptQueue.shift();
       renderPromptQueue();
+      persistPromptQueue();
       if (!next) return;
       window.setTimeout(function () {
         submitChatMessage(next.message, {
@@ -1108,18 +1176,6 @@
       clearPendingConfirmation(pendingConfirmation.payload, uiText.queueConfirmationDiscard);
     }
 
-    function updateVisualViewportHeight() {
-      const root = document.documentElement;
-      if (!root) return;
-      const viewport = window.visualViewport;
-      const height = viewport && viewport.height ? viewport.height : window.innerHeight;
-      const offsetTop = viewport && Number.isFinite(viewport.offsetTop) ? viewport.offsetTop : 0;
-      if (!height) return;
-      root.style.setProperty("--aria-visual-viewport-height", Math.round(height) + "px");
-      root.style.setProperty("--aria-visual-viewport-offset-top", Math.max(0, Math.round(offsetTop)) + "px");
-      updateLayoutDiagnostic();
-    }
-
     function usesPhoneDocumentScroll() {
       return window.matchMedia("(max-width: 900px), (max-height: 500px)").matches;
     }
@@ -1131,6 +1187,7 @@
     }
 
     function scrollMessagesToLatest() {
+      if (latestScroll) { keepMessagesPinnedToLatest = true; latestScroll.jump("auto"); return; }
       if (!messages) return;
       keepMessagesPinnedToLatest = true;
       window.requestAnimationFrame(function () {
@@ -1150,6 +1207,7 @@
     }
 
     function messagesAtLatest() {
+      if (latestScroll) return latestScroll.atLatest();
       if (!messages) return true;
       if (usesPhoneDocumentScroll()) {
         const lastMessage = latestMessage();
@@ -1162,6 +1220,7 @@
     }
 
     function updateJumpToLatestButton() {
+      if (latestScroll) { latestScroll.update(); return; }
       if (!jumpToLatestBtn || !messages) return;
       const show = !messagesAtLatest();
       jumpToLatestBtn.hidden = !show;
@@ -1169,6 +1228,7 @@
     }
 
     function jumpToLatest() {
+      if (latestScroll) { latestScroll.jump("smooth"); return; }
       if (!messages) return;
       if (usesPhoneDocumentScroll()) {
         const lastMessage = latestMessage();
@@ -1435,6 +1495,9 @@
         // local reset still happens if the server-side clear fails temporarily
       }
       resetMessages();
+      promptQueue = [];
+      renderPromptQueue();
+      persistPromptQueue();
       textarea.focus();
     }
 
@@ -1530,20 +1593,13 @@
       rows.appendChild(wallRow);
     }
 
-    updateVisualViewportHeight();
-    window.addEventListener("resize", updateVisualViewportHeight);
-    window.addEventListener("orientationchange", updateVisualViewportHeight);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", updateVisualViewportHeight);
-      window.visualViewport.addEventListener("scroll", updateVisualViewportHeight);
-    }
-
     restoreDraft();
     installChatExportControls();
     localizeChatTimestamps(document);
     updateChatState();
     scrollMessagesToLatest();
     updateJumpToLatestButton();
+    updateLayoutDiagnostic();
 
     if (messages) {
       messages.addEventListener("scroll", function () {
@@ -1629,6 +1685,12 @@
         items[(index + direction + items.length) % items.length]?.focus();
       }
     });
+    messages?.addEventListener("click", async function (event) {
+      const button = event.target.closest("[data-copy-chat-result]");
+      if (!button) return;
+      const text = button.closest("[data-chat-result]")?.querySelector(".msg-text")?.innerText || "";
+      await window.ariaCopyText(text, button);
+    });
 
     textarea.addEventListener("keydown", function (event) {
       if (event.key === "Enter" && !event.shiftKey) {
@@ -1703,7 +1765,19 @@
         }
         return;
       }
+      const knownSlashCommand = function (value) {
+        const match = String(value || "").trim().toLowerCase().match(/^(\/[a-zäöü]+)(?:\s+([\s\S]+))?$/i);
+        if (!match) return null;
+        const known = ["/cls", "/clear", uiText.slashReadCmd, uiText.slashStoreCmd, uiText.slashRecipeCmd].map(value => String(value || "").toLowerCase());
+        if (known.includes(match[1])) return { token: match[1], args: match[2] || "" };
+        return match[2] ? null : { unknown: true, token: match[1] };
+      };
       const command = message.toLowerCase();
+      const slash = knownSlashCommand(command);
+      if (slash && slash.unknown) {
+        appendErrorMessage({{ tr(request, 'chat.slash_unknown', 'Unbekannter Befehl. Bitte wähle einen Eintrag aus dem Menü.')|tojson }});
+        return;
+      }
       if (command === "cls" || command === "/cls" || command === "clear" || command === "/clear") {
         localStorage.removeItem(draftStorageKey);
         textarea.value = "";
@@ -1842,7 +1916,9 @@
         scrollMessagesToLatest();
         textarea.focus();
         if (!requestTimedOut) {
-          startNextQueuedPrompt();
+          if (!pendingAgentJobIds().length) {
+            startNextQueuedPrompt();
+          }
         }
       }
     }
@@ -1852,7 +1928,36 @@
       await submitChatMessage(textarea.value, { clearComposer: true });
     });
 
+    async function previewTurnDeletion(button) {
+      const bubble = button.closest(".msg-user") || button.closest(".chat-row-menu-panel")?.__ariaTurnBubble;
+      const turnId = String(bubble && bubble.dataset.turnId || "");
+      const action = String(button.dataset.turnAction || "");
+      if (!turnId || !action) return;
+      const editedPrompt = action === "edit" ? String(bubble.querySelector("p")?.textContent || "").trim() : "";
+      if (editedPrompt) textarea.value = editedPrompt;
+      const data = new FormData(); data.set("turn_id", turnId); data.set("through_end", action === "round" ? "0" : "1");
+      const csrfHeaders = {"X-CSRF-Token": String(document.querySelector("meta[name='csrf-token']")?.content || "")};
+      const response = await fetch("/chats/turns/delete-preview", {method:"POST", body:data, headers:csrfHeaders, credentials:"same-origin"});
+      const preview = await response.json();
+      if (!response.ok) throw new Error(preview.error || "turn_delete_preview_failed");
+      let message = uiText.turnDeleteConfirm.replace("{turns}", preview.turn_count).replace("{memories}", preview.memory_count);
+      if (preview.agent_job_ids.length) message += "\n\n" + uiText.turnJobsKeep.replace("{count}", preview.agent_job_ids.length);
+      if (!window.confirm(message)) { const cancel = new FormData(); cancel.set("token", preview.token); await fetch("/chats/turns/delete-cancel", {method:"POST",body:cancel,headers:csrfHeaders,credentials:"same-origin"}); return; }
+      const nodes = [...document.querySelectorAll("#messages .msg")]; const start = nodes.indexOf(bubble);
+      const affected = action === "round" ? nodes.slice(start, start + (nodes[start + 1]?.classList.contains("msg-assistant") ? 2 : 1)) : nodes.slice(start);
+      affected.forEach((node) => node.hidden = true);
+      const toast = document.createElement("div"); toast.className = "chat-undo-toast"; toast.setAttribute("role","status");
+      const statement = uiText.turnDeleted.replace("{turns}", preview.turn_count) + (preview.memory_count > 0 ? " " + uiText.turnMemoriesPending.replace("{memories}", preview.memory_count) : "");
+      const undo = document.createElement("button"); undo.type="button"; let seconds=10; const renderCountdown=()=>{undo.textContent=uiText.undoCountdown.replace("{seconds}",seconds)};renderCountdown();toast.append(statement + " ", undo); document.body.appendChild(toast);
+      let cancelled = false;
+      const countdown=setInterval(()=>{seconds=Math.max(0,seconds-1);renderCountdown();},1000);
+      const timer=setTimeout(async()=>{clearInterval(countdown);if(cancelled)return;const body=new FormData();body.set("token",preview.token);const committed=await fetch("/chats/turns/delete-commit",{method:"POST",body,headers:csrfHeaders,credentials:"same-origin"});toast.remove();if(!committed.ok){affected.forEach((node)=>node.hidden=false);return;}if(action==="edit")await submitChatMessage(textarea.value,{clearComposer:true});else location.reload();},10100);
+      undo.addEventListener("click", async()=>{cancelled=true;clearTimeout(timer);clearInterval(countdown);affected.forEach((node)=>node.hidden=false);toast.remove();const body=new FormData();body.set("token",preview.token);await fetch("/chats/turns/delete-cancel",{method:"POST",body,headers:csrfHeaders,credentials:"same-origin"});});
+    }
+
     document.addEventListener("click", async function (event) {
+      const turnAction = event.target && event.target.closest ? event.target.closest("[data-turn-action]") : null;
+      if (turnAction) { event.preventDefault(); const menu=turnAction.closest(".chat-row-menu-panel")?.__ariaHomeDetails; if(menu)menu.open=false; await previewTurnDeletion(turnAction); return; }
       const correctionSend = event.target && event.target.closest ? event.target.closest(".js-agent-job-correction-submit") : null;
       if (correctionSend) {
         event.preventDefault();
@@ -1918,9 +2023,10 @@
     }
 
     syncPendingConfirmationFromDom();
-    if (pendingAgentJobIds().length) {
-      void pollAgentJobs();
-    }
+    void hydratePromptQueue().then(function () {
+      if (pendingAgentJobIds().length) void pollAgentJobs();
+      window.setTimeout(function () { void pollAgentJobs(); }, 2000);
+    });
   })();
 </script>
 {% endblock %}

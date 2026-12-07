@@ -21,7 +21,7 @@
 {%- endmacro %}
 <main class="config-layout memory-overview-layout memory-domain-shell{% if memory_browser_fullscreen %} memory-browser-fullscreen-page{% endif %}">
   {% if not memory_browser_fullscreen %}
-  {% include "_memories_nav.html" %}
+  {% set nav_section_id = 'memory' %}{% include "_section_tab_bar.html" %}
   {% if error_message %}
   <section class="floating-card">
     <div class="alert err">{{ error_message }}</div>

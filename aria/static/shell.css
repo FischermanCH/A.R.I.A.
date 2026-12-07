@@ -1,0 +1,1164 @@
+:root {
+  --app-vh: 100dvh;
+  --app-vv-top: 0px;
+  --aria-standalone-screen-gap: 0px;
+  --shell-z-content: 1;
+  --shell-z-page-info: 50;
+  --shell-z-toolbar: 100;
+  --shell-z-head: 200;
+  --shell-z-menu: 300;
+  --shell-z-dialog: 400;
+  --shell-z-toast: 500;
+  --shell-popover-surface: var(--panel);
+  --shell-warning: var(--warning, #d8a129);
+  --aria-popover-max-height: calc(var(--app-vh) - 96px);
+  --shell-head-content-gap: 9px;
+}
+
+[data-aria-popover-panel] {
+  box-sizing:border-box!important;
+  z-index:var(--shell-z-menu)!important;
+  max-width:calc(100vw - 16px)!important;
+  max-height:var(--aria-popover-max-height)!important;
+  overflow:auto!important;
+  background:var(--shell-popover-surface)!important;
+  backdrop-filter:none!important;
+}
+.vibelab-approval-more>summary,[data-vibelab-approval-card]{scroll-margin-top:8rem}
+.shell-head-attention-slot{position:relative;z-index:var(--shell-z-toolbar);display:flex;align-items:center;width:100%;min-width:0;height:40px;padding:4px max(8px,var(--aria-safe-right)) 4px max(8px,var(--aria-safe-left));border-bottom:1px solid var(--shell-warning);background:color-mix(in srgb,var(--shell-warning) 18%,var(--topbar-surface));box-sizing:border-box}.shell-head-attention-slot[hidden]{display:none}.shell-attention-band{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:32px;padding:.25rem .65rem;border:1px solid var(--shell-warning);border-radius:.55rem;background:color-mix(in srgb,var(--shell-warning) 14%,var(--shell-popover-surface));color:var(--text);font-size:0.767rem;font-weight:700;white-space:nowrap;overflow:hidden}.shell-attention-prefix,.shell-attention-suffix{flex:0 0 auto}.shell-attention-project{min-width:0;overflow:hidden;text-overflow:ellipsis}.shell-attention-dot{position:absolute;width:.65rem;height:.65rem;border:2px solid var(--shell-popover-surface);border-radius:50%;background:var(--shell-warning);right:0;top:0}.shell-attention-link{display:inline-flex;align-items:center;justify-content:center;width:1.9rem;height:1.9rem;border-radius:50%;flex:0 0 auto;text-decoration:none;cursor:pointer}.shell-attention-link[hidden]{display:none}.shell-attention-link-dot{width:.7rem;height:.7rem;border-radius:50%;background:var(--shell-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--shell-warning) 32%,transparent)}
+
+html:has(body.aria-shell-page), body.aria-shell-page {
+  width: 100%;
+  height:100lvh;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color:var(--bg);
+}
+
+body.aria-shell-page::before { inset:0; min-width:100vw; min-height:100vh; }
+
+body.aria-shell-page .app-shell {
+  position: fixed;
+  top: var(--app-vv-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "attention" "content";
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(1200px, calc(100% - var(--aria-safe-left) - var(--aria-safe-right) - 2rem));
+  height: var(--app-vh);
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  z-index: var(--shell-z-content);
+}
+body.aria-shell-page .app-shell>.topbar{grid-area:head}
+body.aria-shell-page .app-shell>.shell-head-attention-slot{grid-area:attention}
+body.aria-shell-page .app-shell>#runtime-restart-banner{grid-area:content;align-self:start;z-index:var(--shell-z-toast)}
+body.aria-shell-page .app-shell>.app-main{grid-area:content;display:flex;flex-direction:column;min-width:0;min-height:0;padding-top:var(--shell-head-content-gap);overflow:hidden}
+body.aria-shell-page .app-shell>.app-main>.ui-page-frame,
+body.aria-shell-page .app-shell>.app-main>.ui-page-visible-list,
+body.aria-shell-page .app-shell>.app-main>.vibelab-shell{box-sizing:border-box;flex:1 1 auto;width:100%;height:100%;min-height:0}
+
+body.aria-shell-page .topbar {
+  z-index: var(--shell-z-head);
+  min-height: 72px;
+  margin: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--topbar-surface);
+  backdrop-filter: none;
+}
+
+body.aria-shell-page .user-menu-panel,
+body.aria-shell-optout .user-menu-panel { z-index: var(--shell-z-menu); }
+body.aria-shell-page .user-menu[open],
+body.aria-shell-optout .user-menu[open] { z-index: var(--shell-z-menu); }
+body.aria-shell-optout .topbar { z-index: var(--shell-z-head); }
+body.aria-shell-optout .vibelab-toolbar { z-index: var(--shell-z-toolbar); }
+
+body.aria-shell-page .ui-page-frame {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+body.aria-shell-page .ui-page-frame:has(.chat-layout-fill) {
+  display: flex;
+  overflow: hidden;
+}
+body.aria-shell-page .ui-page-visible-list:has(> .chat-layout-fill),
+body.aria-shell-page .chat-layout-fill,
+body.aria-shell-page .chat-box-wrap { min-height: 0; }
+body.aria-shell-page .chat-layout-fill { border-radius: 0 0 16px 16px; }
+body.aria-shell-page .chat-box { overflow-y: auto; }
+body.aria-shell-page .chat-form { position: relative; bottom: auto; padding-bottom: calc(var(--aria-safe-bottom) + 5px); z-index: var(--shell-z-toolbar); }
+body.aria-shell-page .user-menu-session code { text-transform: none; }
+
+html[data-aria-device="phone"] body.aria-shell-page .topbar {
+  box-sizing: border-box;
+  height: calc(48px + var(--aria-safe-top));
+  min-height: calc(48px + var(--aria-safe-top));
+  max-height: calc(48px + var(--aria-safe-top));
+  padding: calc(4px + var(--aria-safe-top)) max(8px, var(--aria-safe-right)) 4px max(8px, var(--aria-safe-left));
+  overflow: visible;
+}
+html[data-aria-device="phone"] body.aria-shell-page .brand-mark,
+html[data-aria-device="phone"] body.aria-shell-page .brand-logo { width: 32px; height: 32px; }
+html[data-aria-device="phone"] body.aria-shell-page .brand-text { min-height: 32px; }
+html[data-aria-device="phone"] body.aria-shell-page .brand-text > p,
+html[data-aria-device="phone"] body.aria-shell-page .brand-admin-pill { display: none !important; }
+
+html[data-aria-device="tablet"] body.aria-shell-page .topbar {
+  box-sizing: border-box;
+  height: calc(76px + var(--aria-safe-top));
+  min-height: calc(76px + var(--aria-safe-top));
+  max-height: calc(76px + var(--aria-safe-top));
+  padding: calc(6px + var(--aria-safe-top)) max(.75rem,var(--aria-safe-right)) 6px max(.75rem,var(--aria-safe-left));
+  overflow: visible;
+}
+html[data-aria-device="tablet"] body.aria-shell-page .brand-mark,
+html[data-aria-device="tablet"] body.aria-shell-page .brand-logo { width: 60px; height: 60px; }
+html[data-aria-device="tablet"] body.aria-shell-page .brand-mark { flex: none; }
+/* alpha1128: tablet header = bigger logo + title in BOTH orientations (portrait iPads are <= 900 px wide and used to fall into the phone-style compact header: tiny title, no admin pill). */
+html[data-aria-device="tablet"] body.aria-shell-page .brand-text { min-height: 60px; align-items: flex-start; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell:has(.chat-layout-fill) .brand-text { align-items: flex-start; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell .topbar h1,
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell:has(.chat-layout-fill) .topbar h1 { font-size: 1.5rem; max-width: none; overflow: visible; text-overflow: clip; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell .brand-text p,
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell:has(.chat-layout-fill) .brand-text p { display: block !important; font-size: .72rem; line-height: 1.15; max-width: none; overflow: visible; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell .brand-title-row .brand-admin-pill,
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell:has(.chat-layout-fill) .brand-title-row .brand-admin-pill { display: inline-flex !important; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell .topnav .mobile-admin-pill { display: none !important; }
+html[data-aria-device="tablet"] body.aria-shell-page .app-shell:has(.chat-layout-fill) .brand-text { min-height: 60px; }
+
+html[data-aria-device="tablet"] body.aria-shell-page .composer-row,
+html[data-aria-device="desktop"] body.aria-shell-page .composer-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+html[data-aria-device="tablet"] body.aria-shell-page .composer-side,
+html[data-aria-device="desktop"] body.aria-shell-page .composer-side,
+html[data-aria-device="tablet"] body.aria-shell-page .composer-actions,
+html[data-aria-device="desktop"] body.aria-shell-page .composer-actions {
+  display: flex;
+  align-items: end;
+  gap: .45rem;
+}
+html[data-aria-device="tablet"] body.aria-shell-page .chat-form textarea,
+html[data-aria-device="desktop"] body.aria-shell-page .chat-form textarea {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+}
+html[data-aria-device="tablet"] body.aria-shell-page .composer-actions button,
+html[data-aria-device="desktop"] body.aria-shell-page .composer-actions button {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+}
+
+.aria-page-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.aria-page-header__title { display:flex; align-items:center; gap:.65rem; min-width:0; }
+.aria-page-header h1,.aria-page-header h2 { margin:0; }
+.aria-page-header .ui-page-purpose { margin:.25rem 0 0; }
+.aria-page-info { position:relative; flex:0 0 40px; width:40px; }
+.aria-page-info:not([open])>.aria-page-info__panel { display:none; }
+.aria-page-info summary { box-sizing:border-box; width:40px; min-width:40px; min-height:40px; display:grid; place-items:center; cursor:pointer; list-style:none; }
+.aria-page-info__panel { position:absolute; z-index:var(--shell-z-page-info); top:calc(100% + .35rem); right:0; width:min(24rem,calc(100vw - 2rem)); padding:.7rem; border:1px solid var(--border); border-radius:var(--ui-control-radius); background:var(--panel); box-shadow:var(--shadow); overflow:auto; }
+.aria-section-tabs,[data-aria-section-tabs] { display:flex; flex-wrap:nowrap; min-height:40px; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.aria-section-tabs a,[data-aria-section-tabs] a { display:flex; flex:0 0 auto; align-items:center; min-height:40px; }
+[data-ui-section-header="settings"][data-aria-section-tabs] { flex-wrap:wrap; overflow-x:visible; overflow-y:visible; scrollbar-width:none; }
+[data-ui-section-header="settings"][data-aria-section-tabs] a { flex:0 1 auto; min-width:0; height:auto; }
+[data-ui-section-header="settings"][data-aria-section-tabs] a span { white-space:normal; line-height:1.2; }
+
+@media (max-width: 699px) {
+  :root { --shell-head-content-gap:0px; }
+  body.aria-shell-page .app-shell {
+    width: calc(100% - var(--aria-safe-left) - var(--aria-safe-right));
+  }
+  body.aria-shell-page .topbar { border-radius:0; }
+  body.aria-shell-page .brand-mark, body.aria-shell-page .brand-logo { width:36px; height:36px; }
+  body.aria-shell-page .brand-text { min-height:36px; }
+  html[data-aria-device="phone"] body.aria-shell-page .brand-text>p { display:none; }
+  body.aria-shell-page .app-menu-trigger { min-width:40px; min-height:40px; }
+  body.aria-shell-page .ui-page-frame { padding-inline:max(.25rem,var(--aria-safe-left)) max(.25rem,var(--aria-safe-right)); }
+  .aria-page-header { display:grid;grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"title info" "purpose purpose" "actions actions";align-items:center; }
+  .aria-page-header__copy{display:contents}
+  .aria-page-header__title{grid-area:title}
+  .aria-page-header .ui-page-purpose{grid-area:purpose;width:100%;max-width:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .aria-page-header>.aria-page-info{grid-area:info}
+  .aria-page-header>.ui-primary-action,.aria-page-header>.aria-page-header__actions,.aria-page-header>.ui-action-link{grid-area:actions;justify-self:start}
+  body.aria-shell-page .aria-page-header.help-page-head{padding-block:.6rem}
+  .help-doc-inline-nav{margin-top:0}
+  .help-topic-select{display:flex;align-items:center;gap:.45rem}
+  .help-topic-select select{min-width:0;flex:1}
+  .help-topic-desktop-row{display:none}
+  .docs-clean-layout .help-doc-article{margin-top:0;padding-top:.5rem}
+  .docs-clean-layout .help-doc-article p:first-of-type{margin-top:0}
+  body.aria-shell-page .aria-page-header:has(.aria-page-info[open]) { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  body.aria-shell-page .aria-page-info[open] { position:static; display:contents; }
+  body.aria-shell-page .aria-page-info[open] summary { grid-column:2; grid-row:1; }
+  body.aria-shell-page .aria-page-info[open] .aria-page-info__panel { position:static; grid-column:1/-1; grid-row:2; width:auto; max-height:40%; max-height:min(40vh,40%); box-shadow:none; }
+  .aria-page-header .ui-page-purpose { max-width:60ch; }
+}
+
+@media (min-width: 700px) and (max-width: 1200px) {
+  body.aria-shell-page .app-shell { width:calc(100% - var(--aria-safe-left) - var(--aria-safe-right) - 1rem); }
+  html:not([data-aria-device="phone"]) body.aria-shell-page .brand-text>p { display:block !important; }
+}
+
+@media (min-width: 1200px) {
+  body.aria-shell-page .app-shell { max-width:1200px; }
+}
+
+@media (min-width: 901px) {
+  body.aria-shell-page:has(.vibelab-workspace:is([data-pane-count="2"],[data-pane-count="3"],[data-pane-count="4"])) .app-shell { max-width:none; width:calc(100% - var(--aria-safe-left) - var(--aria-safe-right) - 2rem); }
+  body.aria-shell-page:has(.vibelab-workspace:is([data-pane-count="2"],[data-pane-count="3"],[data-pane-count="4"])) .app-shell>.app-main { overflow:visible; }
+}
+
+@media (display-mode: standalone) { body.aria-shell-page .app-shell { margin:0; } }
+html.aria-standalone[data-aria-device="phone"]:not(.aria-keyboard-open) body.aria-shell-page .app-shell {
+  height:min(100lvh,var(--app-vh));
+  max-height:var(--app-vh);
+}
+
+body.aria-shell-page .app-shell {height:min(100lvh,var(--app-vh));max-height:var(--app-vh)}
+
+/* Vibe:Lab device adaptations owned by the shared shell. */
+@media(max-width:699px){.vibelab-workspace{display:block;padding:.4rem}.vibelab-pane-switcher{display:flex;gap:.35rem;margin-bottom:.4rem}.vibelab-pane-grid{display:block;overflow:visible}.vibelab-pane{display:none;min-height:0}.vibelab-pane.is-active{display:flex}.vibelab-side{margin-top:.6rem;overflow:visible}.vibelab-topbar{white-space:nowrap}.vibelab-topbar strong,.vibelab-layout-switch{display:none}.vibelab-topbar .btn-secondary{padding:.4rem}.vibelab-topbar form{min-width:0}}
+@media(max-width:699px){.vibelab-pane-switcher,.vibelab-layout-switch{display:none!important}}
+@media(max-width:720px){.vibelab-first-run{grid-template-columns:1fr}.vibelab-path-row{grid-template-columns:1fr}.vibelab-topbar{flex-wrap:wrap}.vibelab-topbar .vibelab-tabs{display:flex;order:10;flex:1 0 100%;overflow-x:auto;flex-wrap:nowrap}}
+@media(max-width:699px){.vibelab-toolbar{overflow-x:auto}.vibelab-toolbar .vibelab-tabs{display:flex;flex-wrap:nowrap}.vibelab-workspace{overflow:visible}.vibelab-side{overflow:visible}}
+@media(max-width:560px){.vibelab-aria-header{padding:.4rem}.vibelab-aria-brand-copy{display:none}.vibelab-page-title{margin-left:0;padding-left:0;border-left:0}.vibelab-toolbar>.vibelab-tabs{display:flex;flex:0 0 auto}.vibelab-composer{padding:.45rem}.vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr) auto}.vibelab-composer .composer-side{display:block}.vibelab-composer .composer-actions{flex:0 0 auto}.vibelab-composer .composer-actions .ui-primary-action{padding:.5rem}.vibelab-side{max-width:100%}}
+@media(max-width:560px){.vibelab-toolbar>.vibelab-tabs{display:flex;flex:0 0 auto}.vibelab-composer{padding:.45rem}.vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr) auto}.vibelab-composer .composer-side{display:block}.vibelab-composer .composer-actions{flex:0 0 auto}.vibelab-composer .composer-actions .ui-primary-action{padding:.5rem}.vibelab-side{max-width:100%}.vibelab-metrics,.vibelab-led-meter{grid-template-columns:1fr}.vibelab-terminal{min-height:55dvh}.vibelab-terminal-warning::after{content:' · Eingabe auf kleinen Bildschirmen eingeschränkt'}}
+@media(min-width:901px){.vibelab-shell:has(.vibelab-workspace[data-pane-count="1"]) .vibelab-toolbar{width:min(900px,92vw);margin-inline:auto}}
+@media (prefers-reduced-motion:reduce){.vibelab-pane,.vibelab-busy-logo{animation:none!important;transition:none!important}}
+@media (prefers-reduced-transparency:reduce){.vibelab-pane{background:var(--aria-stage-body)}}
+@media(min-width:901px){
+  .vibelab-shell{--vibelab-shell-top:0px;width:100%;min-height:0;margin-left:0}
+  .vibelab-shell:has(.vibelab-workspace[data-pane-count="2"]),.vibelab-shell:has(.vibelab-workspace[data-pane-count="3"]),.vibelab-shell:has(.vibelab-workspace[data-pane-count="4"]){width:100vw;margin-left:calc(50% - 50vw)}
+  .vibelab-shell:has(.vibelab-workspace[data-pane-count="2"]),.vibelab-shell:has(.vibelab-workspace[data-pane-count="3"]),.vibelab-shell:has(.vibelab-workspace[data-pane-count="4"]){max-width:none}
+  .vibelab-toolbar{position:relative;top:auto;flex:0 0 auto;min-height:3.35rem;flex-wrap:nowrap;overflow:visible}
+  .vibelab-workspace{display:block;position:relative;flex:1;min-height:0;width:100%;padding:.5rem;overflow:hidden}
+  .vibelab-pane-grid{position:relative;display:grid;width:100%;height:100%;overflow:hidden;gap:var(--vibelab-window-gap)}
+  .vibelab-workspace[data-pane-count="1"] .vibelab-pane-grid{grid-template:1fr/1fr}
+  .vibelab-workspace[data-pane-count="2"][data-layout-variant="columns"] .vibelab-pane-grid{grid-template-columns:minmax(0,calc(var(--vibelab-split-x) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-x) - .275rem));grid-template-rows:1fr}
+  .vibelab-workspace[data-pane-count="2"][data-layout-variant="rows"] .vibelab-pane-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,calc(var(--vibelab-split-y) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-y) - .275rem))}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="focus"] .vibelab-pane-grid{grid-template-columns:minmax(0,calc(var(--vibelab-split-x) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-x) - .275rem));grid-template-rows:minmax(0,calc(var(--vibelab-split-y) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-y) - .275rem))}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="focus"] .vibelab-pane:first-child{grid-row:1/3}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="columns"] .vibelab-pane-grid{grid-template-columns:minmax(0,calc(var(--vibelab-col-1) - .367rem)) minmax(0,calc(var(--vibelab-col-2) - .367rem)) minmax(0,calc(var(--vibelab-col-3) - .367rem));grid-template-rows:1fr}
+  .vibelab-workspace[data-pane-count="4"] .vibelab-pane-grid{grid-template-columns:minmax(0,calc(var(--vibelab-split-x) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-x) - .275rem));grid-template-rows:minmax(0,calc(var(--vibelab-split-y) - .275rem)) minmax(0,calc(100% - var(--vibelab-split-y) - .275rem))}
+  .vibelab-pane{min-height:0;height:100%;overflow:hidden}
+  .vibelab-pane>header{flex:0 0 auto;cursor:grab;user-select:none}
+  .vibelab-pane>header:active{cursor:grabbing}
+  .vibelab-pane>header select,.vibelab-pane>header button{user-select:auto}
+  .vibelab-splitter{position:absolute;z-index:7;background:transparent;touch-action:none}
+  .vibelab-splitter::after{content:"";position:absolute;background:color-mix(in srgb,var(--accent) 65%,transparent);opacity:0;transition:opacity .15s}
+  .vibelab-splitter:hover::after,.vibelab-splitter:focus-visible::after{opacity:1}
+  .vibelab-splitter--primary{top:.55rem;bottom:.55rem;left:calc(var(--vibelab-split-x) - .15rem);width:.85rem;cursor:col-resize}
+  .vibelab-splitter--primary::after{inset:0 .37rem}
+  .vibelab-workspace[data-pane-count="2"][data-layout-variant="rows"] .vibelab-splitter--primary{left:.55rem;right:.55rem;top:calc(var(--vibelab-split-y) - .15rem);bottom:auto;width:auto;height:.85rem;cursor:row-resize}
+  .vibelab-workspace[data-pane-count="2"][data-layout-variant="rows"] .vibelab-splitter--primary::after{inset:.37rem 0}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="columns"] .vibelab-splitter--primary{left:var(--vibelab-col-1)}
+  .vibelab-splitter--secondary{right:.55rem;left:calc(var(--vibelab-split-x) + .4rem);top:calc(var(--vibelab-split-y) - .15rem);height:.85rem;cursor:row-resize}
+  .vibelab-splitter--secondary::after{inset:.37rem 0}
+  .vibelab-workspace[data-pane-count="4"] .vibelab-splitter--secondary{left:.55rem}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="columns"] .vibelab-splitter--secondary{top:.55rem;bottom:.55rem;left:calc(var(--vibelab-col-1) + var(--vibelab-col-2));right:auto;width:.85rem;height:auto;cursor:col-resize}
+  .vibelab-workspace[data-pane-count="3"][data-layout-variant="columns"] .vibelab-splitter--secondary::after{inset:0 .37rem}
+  .vibelab-side[data-vibelab-drawer]{position:absolute;z-index:20;top:.55rem;right:.55rem;bottom:.55rem;width:min(25rem,calc(100vw - 2rem));padding:.65rem;overflow:auto;border:1px solid var(--border);border-radius:var(--ui-control-radius);background:var(--panel);box-shadow:0 1rem 3rem rgba(0,0,0,.32)}
+}
+@media(max-width:768px){.vibelab-toolbar .memory-drilldown-title{flex:1 1 100%}.vibelab-layout-switch{margin-left:0}.vibelab-pane>header{flex-wrap:wrap}.vibelab-pane-head-actions{width:100%;justify-content:flex-start}.vibelab-pane-head-actions form{flex:1 1 10rem}.vibelab-pane-head-actions select{width:100%;max-width:100%}}
+@media(max-width:699px){
+  .vibelab-shell{min-height:calc(var(--app-vh) - 5rem);height:auto}
+  .vibelab-workspace{display:block;padding:.4rem;overflow:visible}
+  .vibelab-pane-grid{height:auto;overflow:visible}
+  .vibelab-splitter{display:none}
+  .vibelab-side[data-vibelab-drawer]{margin-top:.6rem;overflow:visible}
+  .vibelab-pane .vibelab-side[data-vibelab-drawer]{position:static;width:auto;margin:.55rem;overflow:visible;box-shadow:none}
+  .vibelab-variant-switch{display:none}
+}
+@media(max-width:699px){
+  .vibelab-workspace{min-height:calc(var(--app-vh) - 8rem);padding-bottom:max(.45rem,env(safe-area-inset-bottom))}
+  .vibelab-pane-grid>.vibelab-pane{display:none!important}
+  .vibelab-pane-grid>.vibelab-pane.is-active{display:flex!important;min-height:calc(var(--app-vh) - 9rem);max-height:none;overflow:visible}
+  .vibelab-layout-switch,.vibelab-variant-switch,.vibelab-pane-switcher{display:none!important}
+  .vibelab-pane>header{display:grid;grid-template-columns:1fr;gap:.4rem}
+  .vibelab-pane>header>div:first-child strong,.vibelab-pane>header>div:first-child span{white-space:normal;overflow:visible;text-overflow:clip}
+  .vibelab-pane-head-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;width:100%}
+  .vibelab-pane-head-actions form{min-width:0}.vibelab-pane-head-actions select{width:100%;min-width:0;max-width:none;font-size:0.815rem}
+  .vibelab-agent-pane{min-height:calc(var(--app-vh) - 15rem)}
+  .vibelab-agent-stream,.vibelab-messages{min-height:40dvh}
+  .vibelab-composer{position:sticky;bottom:0;z-index:15;padding-bottom:max(.45rem,env(safe-area-inset-bottom));background:var(--aria-stage-body)}
+  .vibelab-composer{display:block;padding:.3rem .2rem max(.3rem,env(safe-area-inset-bottom))}
+  .vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr) auto;gap:.2rem}
+  .vibelab-composer .composer-actions{display:flex;gap:.1rem}
+  .vibelab-composer textarea{width:100%;min-height:2.75rem;max-height:8rem;resize:none;scroll-margin-bottom:max(1rem,env(safe-area-inset-bottom))}
+  .vibelab-command-hints{display:none}.vibelab-command-hints[data-command-active="yes"]{display:flex;position:absolute;left:.45rem;right:.45rem;bottom:100%;z-index:25}
+  .vibelab-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.vibelab-metrics .vibelab-led-row{grid-template-columns:1fr}
+  .vibelab-terminal-mobile-note{display:inline}.vibelab-terminal{min-height:45dvh}
+}
+@media (pointer: coarse) and (min-width:700px) and (max-width:1200px){
+  .vibelab-layout-switch [data-vibelab-pane-count]{display:inline-flex}
+  .vibelab-shell{height:calc(var(--app-vh) - var(--vibelab-shell-top,0px));min-height:0;padding-bottom:0;overflow:hidden}
+  .vibelab-workspace{display:flex;flex:1;flex-direction:column;height:auto;min-height:0;padding-bottom:0;overflow:hidden}
+  .vibelab-pane-grid{flex:1;height:auto;min-height:0;overflow:hidden}
+  .vibelab-pane-grid>.vibelab-pane.is-active,.vibelab-pane-grid>.vibelab-pane{height:100%;min-height:0;overflow:hidden}
+  .vibelab-terminal-keybar{display:flex;gap:.25rem;overflow-x:auto;padding:.3rem;background:var(--surface-card-strong)}
+  .vibelab-terminal-keybar button{flex:0 0 auto;min-width:2.4rem}
+}
+@media (pointer:fine) and (min-width:1200px){.vibelab-terminal-keybar{display:flex;gap:.25rem;overflow-x:auto;padding:.3rem;background:var(--surface-card-strong)}.vibelab-terminal-keybar button{flex:0 0 auto;min-width:2.4rem}}
+@media(max-width:560px){.vibelab-agent-run-current>.vibelab-message.user{max-width:92%}.vibelab-agent-run-old>summary{grid-template-columns:auto auto minmax(0,1fr) auto}.vibelab-led-meter:not(.vibelab-metrics) .vibelab-led-row{grid-template-columns:minmax(4.5rem,auto) minmax(3rem,1fr)!important}.vibelab-approval-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}.vibelab-approval-what{min-width:0;overflow-wrap:anywhere}.vibelab-approval-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:.25rem 0}.vibelab-approval-actions>*{min-width:0;white-space:normal}}
+@media(max-width:700px),(max-height:500px){.vibelab-run-action-label{display:none}.vibelab-run-icon{width:1.8rem;justify-content:center;padding:.2rem}}
+@media(min-width:561px){.vibelab-approval-actions{display:grid;grid-template-columns:repeat(3,minmax(6.6rem,1fr));gap:.35rem}}
+@media (pointer:coarse) and (max-width:1200px){
+  .vibelab-shell{height:calc(var(--app-vh) - var(--vibelab-shell-top,0px));min-height:0;overflow:hidden}
+  .vibelab-shell>.memory-subnav{position:absolute;z-index:14;top:.25rem;left:.35rem;margin:0;gap:.15rem;border:0;background:transparent}
+  .vibelab-shell>.memory-subnav .memory-subnav-item{width:2rem;height:2rem;min-width:0;padding:.35rem;justify-content:center}
+  .vibelab-shell>.memory-subnav .memory-subnav-item span{display:none}
+  .vibelab-toolbar{flex:0 0 2.75rem;min-height:2.75rem;margin:0 0 .25rem;padding:.3rem .35rem .3rem 7rem;flex-wrap:nowrap;overflow:hidden}
+  .vibelab-toolbar .memory-drilldown-title p{display:none}
+  .vibelab-toolbar .memory-drilldown-title{flex:0 1 auto!important}
+  .vibelab-toolbar .memory-section-icon{display:none}
+  .vibelab-toolbar h2{font-size:0.815rem;white-space:nowrap}
+  .vibelab-toolbar>a{width:auto;min-height:40px;padding:.35rem}
+  .vibelab-layout-switch{display:flex!important;margin-left:auto}
+  .vibelab-layout-switch button{padding:.2rem}
+  .vibelab-workspace{flex:1;min-height:0;padding:.2rem;overflow:hidden}
+  .vibelab-pane-grid{height:100%;min-height:0;gap:.35rem;overflow:hidden}
+  .vibelab-pane{height:100%;min-height:0!important;overflow:hidden!important}
+  .vibelab-pane>header{flex:0 0 auto;padding:.35rem .45rem;align-items:center;flex-wrap:nowrap}
+  .vibelab-pane>header>div:first-child{display:flex;align-items:center;gap:.3rem}
+  .vibelab-pane>header>div:first-child span{font-size:0.65rem;border:1px solid var(--border);border-radius:999px;padding:.08rem .3rem}
+  .vibelab-pane-head-actions form{display:none}
+  .vibelab-agent-pane,.vibelab-messages{flex:1;min-height:0}
+  .vibelab-agent-stream{min-height:0;overflow:auto}
+  .vibelab-composer{position:relative;bottom:auto;flex:0 0 auto}
+  .vibelab-locked-note{display:none}
+}
+@media (pointer:coarse) and (max-width:699px){
+  .vibelab-layout-switch{display:none!important}
+  .vibelab-workspace{min-height:0}
+  .vibelab-pane-grid>.vibelab-pane.is-active{height:100%;min-height:0!important;max-height:100%;overflow:hidden!important}
+  .vibelab-pane>header{display:flex;gap:.3rem}
+  .vibelab-pane-head-actions{display:flex;width:auto;margin-left:auto}
+  .vibelab-title-metrics{max-width:10rem}
+  .vibelab-agent-stream,.vibelab-messages{min-height:55vh}
+}
+@media (pointer:coarse) and (min-width:700px) and (max-width:900px) and (orientation:portrait){
+  .vibelab-pane-grid>.vibelab-pane{display:none!important}
+  .vibelab-pane-grid>.vibelab-pane.is-active{display:flex!important}
+}
+@media(min-width:1200px){.vibelab-toolbar{display:flex;align-items:center;flex-wrap:nowrap;min-height:2.75rem}.vibelab-toolbar>.memory-subnav{margin:0 auto 0 0;border:0;padding:0}.vibelab-toolbar>.memory-subnav .memory-subnav-item{min-height:2.1rem}.vibelab-workspace{margin-top:.2rem}}
+@media (pointer:coarse) and (min-width:601px) and (max-width:900px) and (orientation:portrait){.vibelab-pane>header{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}.vibelab-title-metrics{grid-column:1/-1;position:static!important;max-width:none!important}.vibelab-pane-head-actions{grid-column:2;grid-row:1;position:static!important;width:auto;max-width:100%;align-self:start}}
+@media(max-width:600px),(max-height:500px){
+.vibelab-image-chips{display:grid;grid-template-columns:minmax(0,1fr)}.vibelab-image-chip{width:100%}
+html[data-aria-device="tablet"] body.aria-shell-page .topbar,html[data-aria-device="tablet"] body.aria-shell-page .vibelab-touchbar{display:none!important}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-phonebar{display:flex;align-items:center;gap:10px;padding:calc(var(--aria-safe-top,env(safe-area-inset-top)) + 8px) max(12px,var(--aria-safe-right,0px)) 8px max(12px,var(--aria-safe-left,0px));border-bottom:1px solid var(--border);background:color-mix(in srgb,#000 35%,transparent)}
+.vibelab-phone-logo{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid var(--accent);border-radius:9px;background:radial-gradient(circle,#2bdc63 0,#0b3a19 70%);color:#02150a;font-weight:700}.vibelab-page-menu{position:relative}.vibelab-page-menu>summary{display:flex;gap:6px;padding:6px 4px;list-style:none;font-size:17px;font-weight:700}.vibelab-page-menu>summary small{color:var(--accent)}.vibelab-page-menu>div{position:absolute;z-index:50;top:42px;left:0;display:grid;width:min(406px,calc(100vw - 24px));padding:12px;border:1px solid var(--border-strong);border-radius:14px;background:var(--panel)}.vibelab-page-menu>div a{padding:11px 8px;color:var(--text);text-decoration:none}.vibelab-phone-settings{display:grid;place-items:center;width:36px;height:36px;margin-left:auto;border:1px solid var(--border-strong);border-radius:50%;color:var(--accent)}.vibelab-phone-settings svg{width:18px;height:18px}
+html[data-aria-device="phone"] body.aria-shell-page{overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .app-shell{width:100%;max-height:var(--app-vh);margin:0;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .app-main{display:flex;flex-direction:column;min-height:0;padding:0}html[data-aria-device="phone"] body.aria-shell-page .vibelab-shell{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .vibelab-workspace{display:block;height:100%;min-height:0;padding:0;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid{display:block;height:100%;min-height:0;overflow:hidden}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane{display:none;height:100%;min-height:0;border:0;border-bottom:1px solid var(--border);border-radius:0;outline:0;box-shadow:none;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active{display:grid!important;grid-template-rows:auto minmax(0,1fr);height:100%;max-height:100%}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane>header{display:flex!important;box-sizing:border-box;min-block-size:47px;padding:7px 12px;align-items:flex-start;flex-wrap:nowrap;border-bottom:1px solid var(--border);box-shadow:none;overflow:visible}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane>header>div:first-child{display:flex;align-items:center;gap:.3rem;min-width:0;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-title-metrics{position:absolute!important;z-index:4;top:7px;right:3.25rem;display:inline-flex;max-width:8rem}html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-pane{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;overflow:hidden}html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-stream,html[data-aria-device="phone"] body.aria-shell-page .vibelab-messages{min-height:0!important;overflow-y:auto;padding:10px 12px 16px;background-image:linear-gradient(color-mix(in srgb,var(--accent) 4%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--accent) 4%,transparent) 1px,transparent 1px);background-size:34px 34px}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer{position:relative;min-height:0;padding:8px max(12px,var(--aria-safe-right,0px)) calc(var(--aria-safe-bottom,env(safe-area-inset-bottom)) + 8px) max(12px,var(--aria-safe-left,0px));border-top:1px solid var(--border);background:var(--panel)}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer .composer-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer textarea{width:100%;min-height:44px;max-height:30dvh;font-size:16px;field-sizing:content}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer .composer-actions{display:flex;width:100%;align-items:center}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer button[type=submit],html[data-aria-device="phone"] body.aria-shell-page [data-vibelab-stop]{flex:0 0 5.5rem;width:5.5rem;min-width:5.5rem;max-width:40%;margin-left:auto}html[data-aria-device="phone"] body.aria-shell-page .vibelab-actions-menu .chat-actions-panel{left:0;right:auto;top:auto;bottom:calc(100% + .4rem);width:max-content;max-width:calc(100vw - 24px);max-height:60dvh;overflow-y:auto}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-run-current{margin:0;padding:.4rem 0;border:0;border-top:1px solid var(--border);border-radius:0}html[data-aria-device="phone"] body.aria-shell-page .vibelab-result .vibelab-agent-text{font-size:inherit}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-head-actions>form{display:none!important}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-switcher,html[data-aria-device="phone"] body.aria-shell-page .vibelab-splitter{display:none!important}html[data-aria-device="phone"] body.aria-shell-page .vibelab-archive-link{display:inline-flex;width:auto;margin:0 0 12px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;font-size:12px;text-decoration:none}
+.vibelab-agent-run-current,.vibelab-agent-text,.vibelab-result,.vibelab-live-answer{min-width:0;max-width:100%}.vibelab-agent-text table{display:block;max-width:100%;overflow-x:auto}.vibelab-agent-text code,.vibelab-agent-text pre{overflow-wrap:anywhere;white-space:pre-wrap}.vibelab-model-chip{font-size:12px;color:var(--muted)}.vibelab-approval-actions{position:relative;grid-template-columns:repeat(2,minmax(0,1fr))}.vibelab-approval-actions button{white-space:nowrap}.vibelab-approval-more{position:absolute;right:0;bottom:calc(100% + .2rem)}.vibelab-approval-more:not([open])>:not(summary){display:none!important}.vibelab-approval-more[open]>button{position:absolute;right:0;top:100%;width:max-content;max-width:calc(100vw - 24px)}
+}
+@media(width <= 600px),(height <= 500px){.vibelab-pane-grid>.vibelab-pane.is-active{inline-size:100%;max-inline-size:100vw}.vibelab-pane>header{position:relative;padding-right:100px!important}.vibelab-pane-head-actions{position:absolute;right:8px;top:11px;max-width:none;min-width:0;gap:.5rem}.vibelab-window-menu-panel{right:0;left:auto}.vibelab-terminal-actions{display:none}.vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:auto 24px minmax(0,1fr) auto}.vibelab-terminal-warning{box-sizing:border-box;height:24px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vibelab-terminal{min-width:0;min-height:0;overflow:hidden}.vibelab-terminal-keybar{position:relative;z-index:16;display:grid;grid-template-columns:repeat(10,40px);gap:3px;min-width:0;max-width:100%;overflow-x:auto;padding:4px;background:var(--surface-card-strong)}.vibelab-terminal-keybar button{box-sizing:border-box;width:40px;min-width:40px;max-width:40px;height:40px;padding:4px}.vibelab-approval-more{position:relative;right:auto;bottom:auto}.vibelab-run-status{grid-template-columns:minmax(0,1fr)}.vibelab-run-actions{min-width:0}.vibelab-run-icon,.vibelab-run-menu>summary{box-sizing:border-box;width:36px;min-width:36px;height:36px;min-height:36px;justify-content:center}.vibelab-run-menu{min-width:36px}.vibelab-archive-link{max-width:max-content}.vibelab-model-chip{max-width:14ch}.vibelab-pane>header>div:first-child{flex-direction:row}.vibelab-pane>header>div:first-child span{min-width:0;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}}
+@media(width <= 600px),(height <= 500px){.vibelab-approval-more[open]>button{left:0;right:auto}}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-stream{padding-bottom:4rem!important;scroll-padding-bottom:4rem}html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-run-current:last-child{margin-bottom:1rem}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer{padding:4px max(12px,var(--aria-safe-right,0px)) 4px max(12px,var(--aria-safe-left,0px))}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer textarea{box-sizing:border-box;height:36px;min-height:36px;max-height:36px;field-sizing:fixed!important}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer .composer-actions{width:auto}html[data-aria-device="phone"] body.aria-shell-page .vibelab-composer .composer-actions button,html[data-aria-device="phone"] body.aria-shell-page [data-vibelab-stop]{min-height:36px;height:36px}}
+@media(height <= 500px){body.aria-shell-page .vibelab-agent-run-current:last-child{margin-bottom:4rem!important}}
+@media(height <= 500px){body.aria-shell-page .vibelab-composer-target,body.aria-shell-page .vibelab-composer-meta select{display:none}}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-terminal-warning{display:none}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:auto minmax(0,1fr) auto}}
+@media(height <= 500px){.vibelab-jump-latest{display:none!important}}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-message.user{scroll-margin-top:4rem}html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-actions,html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-actions [data-agent-resume]{scroll-margin-bottom:4rem}}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-isolated-help{display:block!important;visibility:hidden;height:0;min-height:0;padding:0;border:0}}
+@media (pointer:coarse) and (min-width:700px) and (max-width:1200px) and (min-height:501px){html[data-aria-device="tablet"] body.aria-shell-page .vibelab-shell{display:flex;flex-direction:column}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar{display:flex!important;position:relative;z-index:100;box-sizing:border-box;align-items:center;flex:0 0 48px;flex-wrap:nowrap;height:48px;min-height:48px;max-height:56px;padding:.25rem .35rem;overflow-x:auto;overflow-y:hidden;background:var(--panel);pointer-events:auto}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace{z-index:0}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar .vibelab-tabs{display:none!important}.vibelab-layout-switch{display:flex!important;margin-left:0}.vibelab-layout-switch button{position:relative;z-index:101;pointer-events:auto}.vibelab-variant-switch{display:flex}.vibelab-variant-switch button,.vibelab-toolbar>a{min-height:40px}}
+@media (pointer:coarse) and (min-width:700px) and (max-width:1200px) and (min-height:501px) and (orientation:portrait){html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar{flex:0 0 144px!important;flex-wrap:wrap!important;height:144px!important;min-height:144px!important;max-height:144px!important;overflow:visible!important}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar .vibelab-tabs{display:flex!important;order:1;flex:1 0 100%;height:40px;min-height:40px;overflow-x:auto}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-layout-switch{order:2}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-variant-switch{order:3}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar>a{order:4}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace{display:block!important;flex:1;min-height:0;padding:.35rem;overflow:hidden}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-pane-grid{display:grid;width:100%;height:100%;min-height:0;overflow:hidden}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-pane{display:flex!important;min-width:0;min-height:0;height:auto}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace[data-pane-count="2"][data-layout-variant="columns"] .vibelab-pane-grid{grid-template:1fr/repeat(2,minmax(0,1fr))}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace[data-pane-count="2"][data-layout-variant="rows"] .vibelab-pane-grid{grid-template:repeat(2,minmax(0,1fr))/1fr}}
+@media (width <= 600px),(height <= 500px){.vibelab-terminal-warning{position:relative;z-index:17;background:var(--panel)}.vibelab-terminal{position:relative;z-index:1;overflow:hidden}.vibelab-terminal>.xterm{height:calc(100% - 1px);margin-top:1px}.vibelab-terminal .xterm-screen,.vibelab-keyboard-restored .vibelab-terminal .xterm-screen{transform:translateY(-.5px)}html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-icon,html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-menu>summary{border:1px solid var(--border-strong)!important;background:var(--surface-card-soft)!important;color:var(--text)!important}html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-icon svg{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important}html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-menu>summary{display:grid;place-items:center;font-size:20px!important}}
+@media (width <= 600px),(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:auto auto minmax(0,1fr) auto}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]>.vibelab-terminal{box-sizing:border-box;width:100%;height:100%;min-height:0}html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]>.vibelab-side{display:none!important}}
+@media (height <= 500px){html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:auto minmax(0,1fr) auto}}
+
+/* alpha1047: Vibe:Lab consumes the shared device frame; later rules retire its former shell. */
+body.aria-shell-page:has(.vibelab-shell) .vibelab-shell{box-sizing:border-box;align-self:stretch;flex:1;height:100%;max-height:100%;min-height:0;overflow:clip}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-shell:has(.vibelab-workspace[data-pane-count="2"]),body.aria-shell-page:has(.vibelab-shell) .vibelab-shell:has(.vibelab-workspace[data-pane-count="3"]),body.aria-shell-page:has(.vibelab-shell) .vibelab-shell:has(.vibelab-workspace[data-pane-count="4"]){width:100%;max-width:100%;margin-left:0}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace{align-self:stretch;flex:1;height:auto;max-height:100%;min-height:0;overflow:clip;z-index:auto}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid{height:100%;max-height:100%;min-height:0;overflow:clip}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane{height:100%;max-height:100%;min-height:0!important;overflow:clip!important}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane .chat-actions-panel{z-index:var(--shell-z-menu)}
+body.aria-shell-page:has(.vibelab-shell) .chat-actions-panel[data-vibelab-menu-portal]{transform:translateX(-1px)!important}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane:has(.chat-actions-panel:not([hidden])) .vibelab-composer{z-index:var(--shell-z-menu)}
+html:not([data-aria-device="phone"]) body.aria-shell-page:has(.vibelab-shell) .vibelab-pane .chat-actions-panel{max-height:min(20rem,calc(100dvh - 12rem));overflow-y:auto}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane:has(.chat-actions-panel:not([hidden])){z-index:var(--shell-z-menu)}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane.aria-window-menu-open{z-index:var(--shell-z-menu)}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane.aria-window-menu-open>header{position:relative;z-index:var(--shell-z-menu);overflow:visible}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-shell:has(.chat-actions-panel:not([hidden]))>.vibelab-toolbar{z-index:0}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal{box-sizing:border-box;display:flex;height:auto;min-height:0}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal>.xterm{position:relative;flex:1;min-height:0;height:auto}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-title-metrics{display:none}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .topbar{display:flex!important}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .topbar{height:calc(76px + var(--aria-safe-top))!important;min-height:calc(76px + var(--aria-safe-top))!important;max-height:calc(76px + var(--aria-safe-top))!important;padding:calc(6px + var(--aria-safe-top)) max(.75rem,var(--aria-safe-right)) 6px max(.75rem,var(--aria-safe-left))!important}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:flex!important;box-sizing:border-box;flex:0 0 3.5rem!important;height:3.5rem!important;min-height:0!important;max-height:3.5rem!important;flex-wrap:nowrap!important;overflow:visible!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:flex;height:3rem;max-height:3rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-shell{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:auto;max-height:100%;align-self:stretch}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-shell>.aria-page-header{grid-row:1}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-shell>.vibelab-toolbar{grid-row:2}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-shell>.vibelab-workspace{grid-row:3}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover{display:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header{height:3rem;max-height:3rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active{display:grid!important;grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0;overflow:hidden}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:3rem auto minmax(0,1fr) 2.75rem}
+html.aria-keyboard-open[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .topbar,html.aria-keyboard-open[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .shell-head-attention-slot,html.aria-keyboard-open[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header,html.aria-keyboard-open[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:none!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>header{grid-row:1}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal-warning{grid-row:2}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal{grid-row:3}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal-keybar{grid-row:4}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer{padding-bottom:calc(var(--aria-safe-bottom) + .5rem)}
+@media (height <= 500px){html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-stream{padding-bottom:4rem}}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-agent-stream{padding-bottom:4rem}
+html.aria-standalone[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-agent-stream{scroll-padding-top:calc(var(--aria-safe-top) + 3rem)}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-composer{margin-bottom:.25rem;padding-bottom:.5rem}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell){--aria-safe-bottom:0px}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-composer{padding-bottom:0}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) [data-vibelab-composer-target]{display:none}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-shell{padding-bottom:0}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>header{height:2.75rem;min-block-size:2.75rem;max-height:2.75rem}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:2.75rem minmax(0,1fr) 2.75rem}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal{grid-row:2}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal-keybar{grid-row:3}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal{height:6.25rem;min-height:6.25rem}
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .aria-page-header,
+html[data-aria-device="phone"] body.aria-shell-page.vibelab-keyboard-open:has(.vibelab-shell) .vibelab-toolbar{display:none}
+
+/* Alpha1064 final row-surface override after the shared button rules. */
+.chats-row>.chats-open>button{display:grid!important;border:0!important;background-color:transparent!important;background-image:none!important;box-shadow:none!important}.chats-row>.chats-row-menu{display:block!important;box-sizing:border-box!important;width:40px!important;min-width:40px!important;max-width:40px!important;justify-self:end!important;margin-right:-1px!important}
+@media(max-width:699px){.chats-row{position:relative!important;padding-right:48px!important}.chats-row>.chats-row-menu{position:absolute!important;right:8px!important;top:50%!important;translate:0 -50%!important}}
+@media (height <= 500px){html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header,
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-model-chip{display:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:3rem minmax(0,1fr) 2.75rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal{grid-row:2}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="terminal"]>.vibelab-terminal-keybar{grid-row:3}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer{box-sizing:border-box;height:2.75rem;max-height:2.75rem}}
+@media (height <= 320px){html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:none!important}}
+html.aria-low-screen[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:none!important}
+html[data-aria-low-screen="true"][data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:none!important}
+html[data-aria-low-screen="true"][data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-warning{display:none!important}
+html[data-aria-low-screen="true"][data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar{padding:2px}
+html[data-aria-low-screen="true"][data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar button{height:36px;min-height:36px}
+html.aria-low-screen[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"],
+html[data-aria-low-screen="true"][data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active[data-pane-type="terminal"]{grid-template-rows:2.9375rem minmax(72px,1fr) 2.75rem}
+html.aria-low-screen body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-warning,html[data-aria-low-screen="true"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-warning{display:none!important}
+html.aria-low-screen body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar,html[data-aria-low-screen="true"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar{padding:2px}
+html.aria-low-screen body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar button,html[data-aria-low-screen="true"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar button{height:36px;min-height:36px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar{display:grid;padding:.125rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal .xterm-rows>div{height:.9375rem!important;line-height:.9375rem!important}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar,
+html[data-aria-device="desktop"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar{display:flex}
+
+/* alpha1047 review 1: visible Vibe:Lab geometry contracts. */
+body.aria-shell-page:has(.vibelab-shell) .topbar>.vibelab-shell-status{flex:0 1 12ch;min-width:28px;max-width:12ch;margin-left:auto;overflow:visible}
+body.aria-shell-page:has(.vibelab-shell) .topbar>.topnav{position:relative;flex:0 0 auto;margin-left:.35rem}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip{box-sizing:border-box;width:100%;max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip{width:auto;max-width:4.5rem}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-shell{display:flex;flex-direction:column;width:100%;max-width:100%;padding:0}
+body.aria-shell-page:has(.vibelab-shell) .aria-page-header{box-sizing:border-box;flex:0 0 64px;min-height:0;max-height:64px;margin:0;padding:.5rem .75rem;border-radius:0;align-items:center}
+body.aria-shell-page:has(.vibelab-shell) .aria-page-header__copy{flex:0 0 auto;min-width:0}
+body.aria-shell-page:has(.vibelab-shell) .aria-page-header__actions{display:contents}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:flex!important;box-sizing:border-box;flex:1 1 auto!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;align-items:center;gap:.5rem;overflow:visible!important;background:transparent}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-project-select{flex:1;min-width:8rem}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-project-select select{width:100%;max-width:24rem}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace{box-sizing:border-box;display:block!important;flex:1;width:100%;height:auto;min-height:0;margin:0;padding:.35rem 0;overflow:hidden}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid{display:grid;width:100%;height:100%;min-height:0;align-items:stretch}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane{display:flex;height:100%;min-height:0}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header{display:flex!important;box-sizing:border-box;flex:0 0 48px;height:48px;min-height:48px;max-height:48px;padding:.35rem .55rem;align-items:center!important;overflow:visible}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header>div:first-child{display:flex!important;flex:1;min-width:0;align-items:center;gap:.35rem;overflow:hidden}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header>div:first-child>span,body.aria-shell-page:has(.vibelab-shell) .vibelab-context-chip{box-sizing:border-box;flex:0 1 auto;width:auto;max-width:max-content;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-head-actions{display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem;overflow:visible}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-meta{display:flex;min-width:0;gap:.35rem;overflow:hidden;white-space:nowrap}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-meta>strong{flex:0 0 auto}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-actions{display:flex;align-items:center;gap:.2rem}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-run-actions>button,body.aria-shell-page:has(.vibelab-shell) .vibelab-run-actions>details>summary{position:relative;z-index:2}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover-panel{grid-template-areas:"counts" "variants" "edit"}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-switch{grid-area:counts;order:1}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-variant-switch{grid-area:variants;order:2}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover-panel>a{grid-area:edit;order:3}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover-panel button,body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover-panel>a{box-sizing:border-box;min-height:40px;max-height:40px}
+@container (max-width:600px){body.aria-shell-page:has(.vibelab-shell) .vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto}body.aria-shell-page:has(.vibelab-shell) .vibelab-composer .textarea-wrap{grid-column:1;width:100%}body.aria-shell-page:has(.vibelab-shell) .vibelab-composer textarea{box-sizing:border-box;width:100%;min-height:44px}body.aria-shell-page:has(.vibelab-shell) .vibelab-composer .composer-side{grid-column:1;display:flex;justify-content:flex-end}}
+@container (max-width:419px){body.aria-shell-page:has(.vibelab-shell) .vibelab-run-status{grid-template-columns:1fr}body.aria-shell-page:has(.vibelab-shell) .vibelab-run-actions{grid-row:2;flex-wrap:nowrap}body.aria-shell-page:has(.vibelab-shell) .vibelab-run-action-label{display:none}body.aria-shell-page:has(.vibelab-shell) .vibelab-run-icon,body.aria-shell-page:has(.vibelab-shell) .vibelab-run-menu>summary{box-sizing:border-box;width:36px;min-width:36px;max-width:36px;height:36px;min-height:36px;max-height:36px;padding:.2rem;justify-content:center}}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header{display:grid;grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"title info" "actions actions";grid-template-rows:38px 40px;box-sizing:border-box;flex:0 0 84px;height:84px;max-height:84px;margin-bottom:10px;align-items:center;padding:.25rem .5rem;row-gap:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header__copy{height:40px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{grid-column:1/3;grid-row:2;height:40px!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-info{grid-column:2;grid-row:1;position:relative;right:auto;top:auto}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header:has(.aria-page-info[open]){grid-template-rows:40px 40px auto;flex-basis:auto;height:auto;max-height:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-info[open] .aria-page-info__panel{grid-row:3;max-height:min(32vh,14rem);z-index:var(--shell-z-content)}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-layout-popover{display:none!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{min-width:0;gap:.25rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-project-select{flex:1 1 0;min-width:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-project-select select{width:100%;min-width:0;max-width:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar>button{box-sizing:border-box;flex:0 0 40px;width:40px;min-width:40px;max-width:40px;padding-inline:.25rem;overflow:hidden}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header .vibelab-toolbar{flex:1 1 auto!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;background:transparent}
+
+/* Alpha1064: chat rows are one surface; portrait tablet controls stay on one line. */
+.chats-open button{display:grid!important;overflow:hidden;border:0!important;background:transparent!important;background-image:none!important;box-shadow:none!important;text-align:left}.chats-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chats-row-meta{overflow:hidden;color:var(--muted);font-size:0.725rem;text-overflow:ellipsis;white-space:nowrap}.chats-row-menu{justify-self:end}
+@media (pointer:coarse) and (min-width:700px) and (max-width:1200px) and (min-height:501px) and (orientation:portrait){html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar{flex:0 0 48px!important;flex-wrap:nowrap!important;height:48px!important;min-height:48px!important;max-height:56px!important;overflow-x:auto!important;overflow-y:hidden!important}html[data-aria-device="tablet"] body.aria-shell-page .vibelab-toolbar .vibelab-tabs{display:none!important}}
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace{padding:.35rem 0!important}
+@media (max-height:500px){
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header{grid-template-columns:40px minmax(0,1fr);grid-template-rows:40px;flex-basis:44px;height:44px;max-height:44px;margin-bottom:4px;padding:.125rem .5rem}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header__copy{display:none}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-info{grid-column:1;grid-row:1}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{grid-column:2;grid-row:1;height:40px!important}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-project-select select{min-height:40px;height:40px;line-height:normal;padding-block:.35rem}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header>div:first-child,html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-title-metrics{justify-content:flex-start}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header{flex-basis:40px;height:40px;min-height:40px;max-height:40px}
+  html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace{padding:0}
+}
+
+/* alpha1049 owner field evidence: keep the phone transcript readable and let
+   only intrinsically wide technical content own horizontal scrolling. */
+.vibelab-agent-text,.vibelab-agent-text p{box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere!important;white-space:normal!important;word-break:normal!important}.vibelab-agent-text em,.vibelab-agent-text i{max-width:100%;overflow-wrap:anywhere!important;white-space:normal!important;word-break:normal!important}
+.vibelab-agent-text :not(pre):not(code):not(table):not(table *){max-width:100%;overflow-wrap:anywhere!important;white-space:normal!important;word-break:normal!important}
+.vibelab-agent-text pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;word-break:normal;white-space:pre}
+.vibelab-agent-text table{display:block;max-width:100%;overflow-x:auto}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer{box-sizing:border-box;height:auto;max-height:none;padding:8px max(12px,var(--aria-safe-right,0px)) var(--aria-safe-bottom) max(12px,var(--aria-safe-left,0px));margin-bottom:0}
+/* alpha1095: phone content consumes only the measured viewport; no dead band or footer overlap. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .aria-page-header{margin-bottom:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-shell{row-gap:0;min-height:0;overflow:hidden}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace,
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid,
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active,
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-pane{box-sizing:border-box;min-height:0;max-height:100%;overflow:hidden}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer{flex:0 0 auto}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer{height:2.75rem;max-height:2.75rem;padding:4px max(12px,var(--aria-safe-right,0px)) 4px max(12px,var(--aria-safe-left,0px))}html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-run-current:last-child{margin-bottom:4rem!important}}
+@media(height <= 500px){html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header{display:none!important}}
+@media(height <= 500px){body.aria-shell-page:has(.vibelab-shell) .aria-page-header,body.aria-shell-page:has(.vibelab-shell) .vibelab-toolbar{display:none!important}body.aria-shell-page:has(.vibelab-shell) .vibelab-workspace{padding:0!important}}
+@media(height <= 500px){body.aria-shell-page:has(.vibelab-shell) .vibelab-pane-grid>.vibelab-pane.is-active:not([data-pane-type="terminal"]){grid-template-rows:minmax(0,1fr)!important}body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-pane{height:100%;min-height:0}}
+
+/* alpha1055: message widths are invariant while the document scrolls, and the
+   standalone chat owns the same physical shell bottom as Vibe:Lab. */
+html[data-aria-device="phone"] body.aria-shell-page .chat-layout .msg-assistant{box-sizing:border-box;width:100%;max-width:100%;align-self:stretch}
+html[data-aria-device="phone"] body.aria-shell-page .chat-layout .msg-user{box-sizing:border-box;width:auto;max-width:85%;align-self:flex-end}
+html[data-aria-device="phone"] body.aria-shell-page .chat-box-wrap:has(.chat-jump-latest:not([hidden])) .chat-box{padding-right:.48rem}
+html.aria-standalone[data-aria-device="phone"] body.aria-shell-page:has(.chat-layout-fill) [data-aria-shell-frame]{box-sizing:border-box;min-height:0;height:100%;padding-bottom:0}
+html.aria-standalone[data-aria-device="phone"] body.aria-shell-page:has(.chat-layout-fill) .chat-form{bottom:0;padding-bottom:var(--aria-safe-bottom)}
+
+.viewport-live-values{display:grid;grid-template-columns:minmax(7rem,42%) minmax(0,1fr);margin:0;gap:0;border-top:1px solid var(--border)}
+.viewport-live-values [data-viewport-row]{display:contents}
+.viewport-live-values dt,.viewport-live-values dd{min-width:0;margin:0;padding:.45rem .35rem;border-bottom:1px solid var(--border)}
+.viewport-live-values dt{font-weight:700}
+.viewport-live-values dd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;text-align:right;overflow-wrap:anywhere;word-break:break-word}
+.viewport-debug-overlay{position:fixed;z-index:var(--shell-z-toast);right:6px;bottom:6px;max-width:calc(100vw - 12px);padding:.35rem .5rem;border:1px solid var(--border);border-radius:.4rem;background:#090b0ee6;color:#f4f7fa;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}
+.chat-switcher{position:relative;z-index:var(--shell-z-toolbar);margin:0 .6rem .35rem}.chat-switcher>summary{display:flex;gap:.35rem;align-items:center;width:max-content;max-width:100%;padding:.35rem .55rem;cursor:pointer;font-weight:700}.chat-switcher-panel{position:absolute;top:100%;left:0;display:grid;gap:.5rem;width:min(28rem,calc(100vw - 1.2rem));padding:.7rem;border:1px solid var(--border);border-radius:.7rem;background:var(--panel);box-shadow:var(--shadow)}.chat-switcher-panel section{display:grid;gap:.2rem}.chat-switcher-panel h3{margin:.25rem 0;font-size:0.725rem;color:var(--muted)}.chat-switcher-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem}.chat-switcher-row form,.chat-switcher-choice{width:100%}.chat-switcher-choice{text-align:left}.chat-switcher-actions{position:absolute;right:.7rem;z-index:var(--shell-z-menu);display:grid;min-width:10rem;padding:.35rem;background:var(--panel);border:1px solid var(--border);border-radius:.5rem}.chats-page,.chats-list{display:grid;gap:.7rem}.chats-page-header{grid-template-columns:minmax(0,1fr) auto}.chats-tabs{display:flex;gap:.25rem}.chats-tabs a{display:grid;place-items:center;min-width:7rem}.chats-search{display:flex;gap:.4rem}.chats-search input{flex:1;min-width:0}.chats-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.5rem}.chats-open,.chats-open button{width:100%;min-width:0}.chats-open button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chats-row-menu{position:relative}.chats-row-menu>summary{display:grid;place-items:center;width:40px;height:40px;cursor:pointer}
+.vibelab-run-status{position:relative;z-index:16}
+@media(max-width:699px){.chat-switcher{position:static}.chat-switcher-panel{position:fixed;z-index:var(--shell-z-dialog);top:auto!important;right:auto!important;bottom:0!important;left:calc((100% - 100vw) * .5)!important;box-sizing:border-box;width:100vw!important;max-width:100vw!important;max-height:82dvh;margin:0!important;padding:.75rem max(.75rem,var(--aria-safe-right)) max(.75rem,var(--aria-safe-bottom)) max(.75rem,var(--aria-safe-left));border-width:1px 0 0;border-radius:1rem 1rem 0 0;overflow-y:auto;overflow-x:hidden}.chat-switcher-panel>form,.chat-switcher-panel>form>input,.chat-switcher-panel>form>button{width:100%}.chat-switcher-panel section{gap:.1rem}.chat-switcher-panel h3{margin:.15rem 0}.chats-page{padding-inline:.65rem!important;overflow-x:hidden}.chats-page-header{grid-template-columns:minmax(0,1fr) auto!important;gap:.4rem;padding-inline:0!important}.chats-page-header h2{font-size:1.05rem}.chats-page-header [data-new-chat]{max-width:44vw;padding-inline:.55rem;white-space:nowrap}.chats-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:0;border:1px solid var(--border);border-radius:.6rem;overflow:hidden}.chats-tabs a{min-width:0;padding:.55rem;text-align:center}.chats-search{width:100%}.chats-search button{flex:0 0 auto;padding-inline:.6rem}.chats-bulk{display:none}.chats-row{padding:.45rem}.chats-select{display:none}.chats-open button{min-height:44px;border:0;background:transparent}.chats-row-menu .chat-switcher-actions{right:0}}
+.chats-search{display:grid;grid-template-columns:minmax(0,1fr) auto;min-width:0}.chats-search input[type="hidden"]{display:none}.chats-search input[type="search"]{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.viewport-adopt{width:100%;min-height:48px;margin-top:.5rem}
+@media(max-width:360px){.viewport-live-values{grid-template-columns:minmax(6.5rem,40%) minmax(0,1fr)}.viewport-live-values dt,.viewport-live-values dd{font-size:0.731rem;padding-inline:.25rem}}
+.chat-switcher-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chat-switcher-list{min-height:0;overflow-y:auto;overscroll-behavior:contain}.chat-switcher-choice{border:0;background:transparent!important;background-image:none!important;color:var(--text);box-shadow:none}.chat-switcher-choice.is-active{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)!important}.chat-switcher-scrim{position:fixed;z-index:calc(var(--shell-z-dialog) - 1);inset:0;width:100%;height:100%;border:0;background:rgb(0 0 0/.4)}.chat-switcher-panel.is-portal{left:0!important;max-height:calc(var(--app-vh) - var(--aria-safe-top) - 12px)!important;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}.help-overview-groups,.help-overview-cards{display:grid;gap:1rem}.help-overview-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.8rem;padding:1rem;border:1px solid var(--border);border-radius:.75rem;background:var(--panel)}.help-overview-card h3,.help-overview-card p{margin-top:0}.help-chapter-nav,.help-chapter-nav>span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75rem}.chat-row-menu-panel{position:fixed!important;z-index:var(--shell-z-menu)}
+.chat-undo-toast{position:fixed;z-index:var(--shell-z-toast);right:max(12px,var(--aria-safe-right));bottom:max(calc(12px + var(--aria-safe-bottom)),12px);display:flex;align-items:center;gap:.75rem;max-width:calc(100vw - 24px);padding:.75rem 1rem;border:1px solid var(--border);border-radius:.7rem;background:var(--panel);color:var(--text);box-shadow:var(--shadow)}.msg-user{position:relative}.msg-user>p{box-sizing:border-box;padding-inline-end:36px}.msg-user>.chat-turn-menu{position:absolute;top:4px;right:4px;margin:0}.chat-turn-menu>summary{display:grid;place-items:center;box-sizing:border-box;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;cursor:pointer;list-style:none}.chat-turn-menu>summary::-webkit-details-marker,[data-chat-row-menu]>summary::-webkit-details-marker{display:none}.chat-turn-menu>summary::marker,[data-chat-row-menu]>summary::marker{content:""}.chat-message-time{white-space:nowrap}.chat-row-menu-panel{box-sizing:border-box;display:grid;min-width:10rem;padding:.35rem;border:1px solid var(--border);border-radius:.5rem;background:var(--panel);box-shadow:var(--shadow)}.chat-row-menu-panel button{box-sizing:border-box;width:100%;min-height:36px;padding:.42rem .6rem;border:0;background:transparent!important;background-image:none!important;color:var(--text);font:inherit;font-size:0.815rem;text-align:left;box-shadow:none}.chat-row-menu-panel button.danger-button{color:var(--danger)}
+.ui-secondary-danger{border:1px solid color-mix(in srgb,var(--danger) 72%,var(--text));background:color-mix(in srgb,var(--danger) 14%,var(--panel));color:color-mix(in srgb,var(--danger) 78%,var(--text));font-weight:700}.ui-secondary-danger:hover,.ui-secondary-danger:focus-visible{background:color-mix(in srgb,var(--danger) 24%,var(--panel));outline:2px solid color-mix(in srgb,var(--danger) 70%,white);outline-offset:2px}
+.chat-switcher-scrim{z-index:9998!important}.chat-switcher-panel.is-portal{z-index:9999!important}
+.chat-row-menu-panel{z-index:10000!important}.chats-open button{color:var(--text)!important;background:var(--panel)!important;background-image:none!important}
+.chat-switcher-row,.chats-row{min-width:0}.chats-row{grid-template-columns:auto minmax(0,1fr) 40px;overflow:hidden}.chat-switcher-row>[data-chat-row-menu],.chats-row-menu{box-sizing:border-box;width:40px;min-width:0;max-width:40px;justify-self:end}.chat-switcher-row>[data-chat-row-menu]>summary,.chats-row-menu>summary{box-sizing:border-box;width:40px;max-width:40px;translate:none!important;transform:none!important;list-style:none}.chat-switcher-row>[data-chat-row-menu]>summary::marker,.chats-row-menu>summary::marker{content:""}
+.docs-clean-layout [data-aria-section-tabs]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:100%;box-sizing:border-box;overflow:visible}.docs-clean-layout [data-aria-section-tabs] a{min-width:0;max-width:100%;justify-content:center;padding-inline:.45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:699px){.chat-undo-toast{right:max(8px,var(--aria-safe-right));bottom:max(calc(var(--aria-safe-bottom) + 76px),76px);max-width:calc(100vw - 16px);padding:.55rem .65rem;gap:.5rem;font-size:0.785rem}.chat-undo-toast button{white-space:nowrap}.docs-clean-layout [data-aria-section-tabs] a{font-size:0.695rem;padding-inline:.1rem}}
+.chat-switcher-actions button{color:var(--text)!important;background:var(--panel)!important;background-image:none!important}
+.ui-secondary-danger{color:var(--text)!important;background:color-mix(in srgb,var(--danger) 12%,var(--panel))!important;background-image:none!important}
+.docs-clean-layout,.help-overview-groups,.help-overview-group,.help-overview-cards,.help-overview-card,.help-overview-card>*{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}.help-overview-groups{overflow-x:hidden}
+/* Alpha1064 final row-surface override after all shared button rules. */
+.chats-row>.chats-open>button{display:grid!important;border:0!important;background-color:transparent!important;background-image:none!important;box-shadow:none!important}.chats-row>.chats-row-menu{display:block!important;box-sizing:border-box!important;width:40px!important;min-width:40px!important;max-width:40px!important;justify-self:end!important;margin-right:-1px!important}
+@media(max-width:699px){.chats-row{position:relative!important;padding-right:48px!important}.chats-row>.chats-row-menu{position:absolute!important;right:8px!important;top:50%!important;translate:0 -50%!important}}
+/* alpha1119: agent quota chip, compact on phones (device attribute, no extra media block) */
+html[data-aria-device="phone"] .shell-quota-chip{min-height:1.3rem;padding:.05rem .4rem;font-size:.7rem}
+html[data-aria-device="phone"] .topnav{gap:.35rem}
+/* alpha1117: nested chat folders on /chats */
+.chats-header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem;min-width:0}
+.chats-new-folder{position:relative}.chats-new-folder>summary{display:inline-flex;align-items:center;min-height:2.75rem;padding:.4rem .9rem;border:1px solid var(--border);border-radius:999px;cursor:pointer;list-style:none;white-space:nowrap}.chats-new-folder>summary::-webkit-details-marker{display:none}
+.chats-new-folder>form{display:grid;gap:.4rem;min-width:min(18rem,86vw);padding:.7rem;z-index:var(--shell-z-menu,60)}
+.chats-folder-form{display:grid;gap:.3rem;min-width:0}.chats-folder-form label,.chats-move-form label{font-size:.78rem;color:var(--muted)}
+.chats-folder-form input,.chats-folder-form select,.chats-move-form select{box-sizing:border-box;width:100%;min-width:0;min-height:2.5rem}
+.chats-move-form{display:grid;gap:.3rem;min-width:0}
+.chats-tree{display:grid;gap:.6rem}
+.chats-folder{min-width:0;border:1px solid color-mix(in srgb,var(--border) 70%,transparent);border-radius:14px;background:color-mix(in srgb,var(--surface-card,transparent) 55%,transparent)}
+.chats-folder-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.25rem;padding:.15rem .35rem .15rem .15rem}
+.chats-folder-toggle{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.5rem;min-height:2.75rem;padding:.3rem .6rem!important;border:0!important;background:transparent!important;box-shadow:none!important;color:inherit;font-weight:700;text-align:start}
+.chats-folder-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chats-folder-count{min-width:1.6rem;padding:.05rem .45rem;border:1px solid var(--border);border-radius:999px;font-size:.75rem;font-weight:400;text-align:center}
+.chats-folder-chevron{position:relative;inset-block-start:-.15rem;display:inline-block;inline-size:.55rem;block-size:.55rem;border-inline-end:2px solid currentColor;border-block-end:2px solid currentColor;transform:rotate(45deg);transition:transform .12s}
+.chats-folder.is-collapsed>.chats-folder-head .chats-folder-chevron{transform:rotate(-45deg)}
+.chats-folder-body{display:grid;gap:.5rem;padding:.2rem .5rem .6rem min(.9rem,3vw)}.chats-folder-body[hidden],.chats-folder-body:empty{display:none}
+.chats-folder-menu{position:relative}.chats-folder-panel{display:grid;gap:.5rem;min-width:min(17rem,86vw)}
+.chats-unfiled-heading{margin:.4rem 0 0;font-size:.85rem;font-weight:700;color:var(--muted)}
+@media(max-width:699px){body.aria-shell-page .chats-page-header{grid-template-areas:none!important;grid-template-columns:minmax(0,1fr)!important}.chats-header-actions{justify-content:flex-start}.chats-folder-body{padding-inline-start:min(.6rem,2.5vw)}}
+[data-viewport-diagnostics] .button-row{display:flex;gap:.5rem;flex-wrap:wrap}
+
+/* alpha1107: phone - use the width on the project page and in the Vibe:Lab agent picker */
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout{padding-inline:.25rem}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .config-domain-section{padding-inline:.45rem}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .vibelab-agent-card{padding:.6rem}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .vibelab-agent-settings-form label{flex:1 1 calc(50% - .3rem)}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .vibelab-agent-settings-form label:first-of-type{flex:1 1 100%}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .vibelab-agent-settings-form button{flex:1 1 100%}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-management-layout .vibelab-agent-card-actions .ui-danger-action{min-height:2.4rem;padding:.2rem .8rem}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-agent-picker{padding-inline:max(12px,var(--aria-safe-left,0px)) max(12px,var(--aria-safe-right,0px))}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-pane-agent-picker label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* alpha1115: Vibe:Lab on a phone spends its height on the transcript, not on chrome.
+   - page header: ONE row (workspace picker + menu + info); the title stays for screen readers only
+   - pane header: slimmer
+   - composer: the idle "Neuer Lauf" label row only exists when it carries the "Neuer Lauf" action;
+     [menu][textarea][send] share one row and the model chip becomes a thin line below it */
+@media (height > 500px){
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .aria-page-header{grid-template-areas:"actions info";grid-template-rows:44px;flex:0 0 52px;height:52px;max-height:52px;margin-bottom:6px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .aria-page-header__title{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .vibelab-toolbar{grid-column:1;grid-row:1;height:40px!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .aria-page-info{grid-column:2;grid-row:1}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .aria-page-header:has(.aria-page-info[open]){grid-template-rows:44px auto;flex-basis:auto;height:auto;max-height:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.vibelab-pane.is-active[data-pane-type="agent"]) .aria-page-info[open] .aria-page-info__panel{grid-row:2}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header{padding-block:.2rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .vibelab-composer-target:not(:has(button)){display:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;align-items:end;column-gap:.35rem;row-gap:.1rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-side,html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions{display:contents!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>.vibelab-actions-menu{grid-column:1;grid-row:1;align-self:end}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .textarea-wrap{grid-column:2!important;grid-row:1;width:auto!important;min-width:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>button[type="submit"]{grid-column:3;grid-row:1;align-self:end}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>.vibelab-model-chip{grid-column:1/3;grid-row:2;justify-self:start;line-height:1.2}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>[data-vibelab-stop]{grid-column:3;grid-row:2;justify-self:end;align-self:start}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header{height:2.5rem;min-height:0!important;max-height:2.5rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer textarea{height:44px;min-height:44px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header .vibelab-pane-agent-picker{flex:1 1 0;min-width:6.5rem;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header .vibelab-pane-agent-picker select{box-sizing:border-box;width:100%;min-width:0;height:32px;min-height:0;padding-block:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>button[type="submit"],html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>[data-vibelab-stop]{min-width:5.5rem;padding-inline:.8rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer textarea{padding-block:.55rem .3rem;line-height:1.15}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer textarea::placeholder{font-size:.85rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-context-chip{flex:0 0 auto!important;max-inline-size:none;overflow:visible}
+/* alpha1116: the title/chip box sizes to its content (it used to split the row 50:50 with the picker and clipped the
+   chip); the agent picker takes all remaining width and shows an ellipsis where the browser supports it. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header>div:first-child{flex:0 1 auto;overflow:visible}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-agent-picker select{text-overflow:ellipsis}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-agent-picker{min-width:clamp(6.5rem,36vw,9.5rem)}
+/* The three header children (name, agent picker, window actions) share ONE centre line and the same box height (= the context chip, 1.35rem),
+   so their tops coincide in every engine; the 32 pt controls inside overflow the box symmetrically (tap targets stay 32 pt). The e2e journal
+   gate "headSpread <= 6" measured 7 in WebKit once the picker moved into the header. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-head-actions{top:50%;height:1.35rem;margin-top:-.675rem;display:flex;align-items:center}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-agent-picker{height:1.35rem;display:flex;align-items:center}
+}
+/* alpha1121: desktop windows between 421 and 600 px keep the action row beside the textarea (stacked it cost a row and cut «Senden» off in four-window layouts). */
+@container (min-width:421px) and (max-width:600px){html[data-aria-device="desktop"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer .composer-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto}html[data-aria-device="desktop"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer .composer-side{grid-column:2;justify-content:flex-start}}
+/* alpha1122: phone agent header - the context chip never sits under the agent picker (it touched it on a real iPhone: WebKit text is wider than the Chromium measurement), and the brand name steps aside when the quota/status chips need the room (it showed "A…"). */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-agent-picker{margin-inline-start:.5rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-context-chip{position:relative;z-index:1}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell):has(.shell-quota:not([hidden])) .brand-text{display:none}
+/* alpha1131: the quota chips pushed the ⋯ menu out of the phone header (stale readings are wide): phones show none in Vibe:Lab - the readings stay on the stats page. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .shell-quota{display:none}
+/* alpha1122: terminal key bar scrolls sideways without a fat scrollbar; the model name in the composer sits on the buttons' centre line. */
+body.aria-shell-page .vibelab-terminal-keybar{scrollbar-width:none}
+body.aria-shell-page .vibelab-terminal-keybar::-webkit-scrollbar{display:none}
+body.aria-shell-page .vibelab-composer .composer-actions .vibelab-model-chip{align-self:center}
+/* alpha1123: calmer phone header. ONE ⋯ in the toolbar (JS proxy) opens the active window's menu (windows: agent/type, workspace actions, close window). The window's own ⋯ and ✕ are gone; a window header that only carried them collapses (the agent header keeps «KONTEXT» and the agent picker). */
+@media (min-height:501px){
+/* the window ⋯ is invisible but keeps its box (out of flow): the shared popover clamp (shell.js) anchors the open menu to it */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header .vibelab-pane-close{display:none!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane>header .vibelab-window-menu>summary{position:absolute;right:0;left:auto;visibility:hidden;pointer-events:none}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-window-menu-panel{min-width:min(16rem,calc(100vw - 24px));overflow-y:auto}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-window-menu-extra{display:flex;flex-direction:column;gap:.4rem;margin-top:.35rem;padding-top:.5rem;border-top:1px solid var(--border)}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane:not([data-pane-type="agent"]):has(>header strong.vibelab-title-redundant)>header{min-height:0!important;height:0!important;flex:0 0 0!important;padding:0!important;border:0!important;overflow:visible}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane:not([data-pane-type="agent"]):has(>header strong.vibelab-title-redundant)>header>div:first-child{display:none!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane:not([data-pane-type="agent"]):has(>header strong.vibelab-title-redundant)>header .vibelab-pane-head-actions{top:0;margin-top:0;height:0}
+}
+/* alpha1123: phone terminal - the first character was clipped at the left frame edge, the key bar touched the rounded corner, the notice was cut with an ellipsis. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal{padding-inline:.5rem}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-keybar{padding-inline:14px;padding-bottom:12px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-warning{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;height:auto;min-height:24px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-window-menu-extra button{width:100%;justify-content:center}
+
+/* alpha1124: main-chat composer on a phone - textarea, ⋯ and Send share one height and baseline (as on tablet/desktop);
+   the jump-to-latest button is smaller and sits at the edge so it hides less text. */
+html[data-aria-device="phone"] body.aria-shell-page .chat-form .composer-row{align-items:center}
+html[data-aria-device="phone"] body.aria-shell-page .chat-form textarea{display:block;box-sizing:border-box;height:44px;min-height:44px;max-height:44px}
+html[data-aria-device="phone"] body.aria-shell-page .chat-form .composer-actions{display:flex;align-items:center;gap:.4rem}
+html[data-aria-device="phone"] body.aria-shell-page .chat-form :is(#chat-actions-toggle,#send-btn,#cancel-btn){box-sizing:border-box;height:44px;min-height:44px}
+html[data-aria-device="phone"] body.aria-shell-page .chat-jump-latest{width:2.2rem;height:2.2rem;right:.35rem;bottom:.45rem;opacity:.82}
+/* alpha1124: the context chip keeps its own breathing room in front of the agent picker, whatever the picker's margin does (owner iPhone, alpha1123: chip and picker touched). */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-context-chip{margin-inline-end:.5rem}
+
+/* alpha1125: on a phone a context chip without a value («KONTEXT –») carries no information and crowded the agent picker (owner iPhone) - it appears once the agent reports a context window. */
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-context-chip.is-empty{display:none!important}
+/* alpha1125: REAL cause of the chip/picker collision. The title block (flex:1, overflow:hidden) and the picker (flex:1 1 0, min-width 6.5rem) split the narrow header evenly; the picker's minimum won and squeezed the title block below the width of the "KONTEXT NN %" chip, which was clipped under the picker.
+   Now the title block keeps the width of its content and the picker takes what is left. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header>div:first-child{flex:1 1 0;min-width:min-content}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header>div:first-child>strong{flex:1 1 0;min-width:0;contain:inline-size;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]>header .vibelab-pane-agent-picker{flex:1 1 0;min-width:4.5rem}
+/* alpha1125: on a phone the terminal hint keeps its core sentence (the full text stays in the tooltip); the extra «input is limited on small screens» tail made it four lines. */
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-terminal-warning::after{content:none}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-terminal-warning .vibelab-terminal-mobile-note{display:none}
+
+/* alpha1125: tablets (small iPads, see the backlog for large ones) show at most two windows at a time; vibelab.js marks the visible pair. The saved layout (1-4 windows) is untouched. */
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-pane-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-pane:first-child{grid-row:auto}
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-pane:not(.is-tablet-shown){display:none!important}
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-splitter{display:none!important}
+html[data-aria-device="tablet"] .vibelab-layout-switch [data-vibelab-pane-count="3"],html[data-aria-device="tablet"] .vibelab-layout-switch [data-vibelab-pane-count="4"],html[data-aria-device="tablet"] .vibelab-variant-switch[data-variant-for="3"]{display:none}
+
+/* alpha1125 (review of the rendered iPad): the number switcher takes its own row, so the workspace becomes a column and the window grid fills the rest - otherwise the composer's last row («⋯», «Senden») was cut off at the bottom.
+   The switcher is compact; the visible pair is outlined, the active window is solid. The context chip is never shortened (the window name gives way). */
+html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace[data-tablet-cap="2"]{display:flex!important;flex-direction:column}
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-pane-grid{flex:1 1 0;height:auto;min-height:0}
+html[data-aria-device="tablet"] .vibelab-pane>header .vibelab-context-chip{flex:0 0 auto!important;max-width:none}
+html[data-aria-device="tablet"] .vibelab-pane>header>div:first-child>strong{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace[data-tablet-cap="2"]{flex:1 1 0;min-height:0;height:auto}
+/* alpha1125 (owner: «Zahlenreihe weglassen»): no number row on tablets - the visible pair is the active window plus its neighbour; a live run or an approval still brings its window forward (vibelab.js activatePaneWithLiveRun). */
+html[data-aria-device="tablet"] .vibelab-workspace[data-tablet-cap="2"] .vibelab-pane-switcher{display:none!important}
+
+/* alpha1126: phone portrait - the agent picker and the model label share ONE line under the composer (the picker row in the window header is gone). */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .vibelab-composer-subline{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:.5rem;min-width:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .vibelab-composer-subline .vibelab-model-chip{flex:0 1 auto;min-width:0;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .vibelab-composer-subline select{flex:1 1 auto;order:-1;min-width:9.5rem;max-width:100%;margin:0;box-sizing:border-box;block-size:2.1rem;min-block-size:0;padding-block:.1rem;font-size:.8rem;text-overflow:ellipsis}
+/* alpha1126: an agent window whose title is the workspace name and whose context chip has no value has nothing left in its header (the picker moved to the model line) - the row collapses like it does for LLM/terminal windows. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]:has(>header strong.vibelab-title-redundant):not(:has(>header .vibelab-context-chip:not(.is-empty)))>header{min-height:0!important;height:0!important;max-height:0!important;flex:0 0 0!important;padding:0!important;border:0!important;overflow:visible}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]:has(>header strong.vibelab-title-redundant):not(:has(>header .vibelab-context-chip:not(.is-empty)))>header>div:first-child{display:none!important}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-pane[data-pane-type="agent"]:has(>header strong.vibelab-title-redundant):not(:has(>header .vibelab-context-chip:not(.is-empty))) .vibelab-pane-head-actions{top:0;margin-top:0;height:0}
+/* alpha1126: phone portrait - the strip under the composer was the full home-indicator inset (~34 px) on top of the frame; use ~60 % of it (the indicator bar itself sits in the lowest ~12 px). Not measurable in the emulation: owner checks on the iPhone. */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-composer{padding-bottom:calc(var(--aria-safe-bottom,0px) * .6)}
+html[data-aria-device="phone"] body.aria-shell-page:has(.chat-layout-fill) .chat-form,html.aria-standalone[data-aria-device="phone"] body.aria-shell-page:has(.chat-layout-fill) .chat-form{padding-bottom:calc(var(--aria-safe-bottom,0px) * .6 + 5px)}
+/* alpha1132: the phone main chat runs edge to edge like Vibe:Lab (owner 2026-11-16, «seamless»): no page-frame inset, no outer stage border/rounding/shadow; the messages keep their own bubbles. All themes. */
+html[data-aria-device="phone"] body.aria-shell-page .ui-page-frame:has(.chat-layout-fill){padding:0}
+html[data-aria-device="phone"] body.aria-shell-page .chat-layout-fill{border:0;border-radius:0;box-shadow:none;margin:0}
+/* alpha1133: the assistant's answer is plain text on the phone like in Vibe:Lab - no card border/rounding/background; the user's message keeps its bubble. */
+html[data-aria-device="phone"] body.aria-shell-page .chat-layout .msg-assistant{border:0;border-radius:0;background:transparent;box-shadow:none;padding-inline:.5rem}
+
+/* Fischerman Terminal theme (alpha1127; alpha1134: a floating frame on a lab wall). ONE photographic frame picture (fterm-frame.webp, 1619 x 971, laid out as 2000 x 1200, no stand) whose
+   screen opening is transparent; the app sits in that opening. On desktop windows the frame floats in front of a lab picture (fterm-lab.webp, 1672 x 941, drawn
+   "cover" so the copper pipes it hangs from stay at the top); tablets show the frame only. All parts that move are one SVG laid over the picture in picture
+   pixels (viewBox 2000 x 1200 scales with --ft-k): spark gap between the two rods, glowing tube, three lamps, a clean dial with a needle. Palette tokens live in
+   style.css (body[data-theme="fischerman"]). Phones keep the whole screen for the app: palette and screen look only, no frame.
+   Opening in the picture: x 215..1785, y 104..985 (1570 x 881 px). */
+body[data-theme="fischerman"].aria-shell-page { background: #0b130c; }
+html[data-steampunk-frame="image"] body[data-theme="fischerman"].aria-shell-page {
+  /* default "with lab": the frame takes ~92 % of the window height and hangs a little below the top, so the lab pipes stay visible above it */
+  --ft-fh: min(92vh, 58vw);
+  --ft-k: calc(var(--ft-fh) / 1200);
+  --ft-fw: calc(var(--ft-k) * 2000);
+  --ft-fl: calc(50vw - var(--ft-fw) / 2);
+  --ft-ft: max(calc((100vh - var(--ft-fh)) * .55), calc(var(--aria-safe-top, 0px) + 8px));
+  --ft-ol: calc(var(--ft-fl) + var(--ft-k) * 215);
+  --ft-ot: calc(var(--ft-ft) + var(--ft-k) * 104);
+  --ft-ow: calc(var(--ft-k) * 1570);
+  --ft-oh: calc(var(--ft-k) * 881);
+}
+html[data-steampunk-frame="image"][data-fischerman-size="large"]:not([data-aria-device="tablet"]) body[data-theme="fischerman"].aria-shell-page {
+  --ft-fh: min(98vh, 59.6vw);
+  --ft-ft: max(calc((100vh - var(--ft-fh)) * .5), calc(var(--aria-safe-top, 0px) + 8px));
+}
+/* the user menu is taller than a small opening (iPad): it scrolls inside the screen instead of being cut off at the opening's bottom edge */
+html[data-steampunk-frame="image"] body[data-theme="fischerman"].aria-shell-page .user-menu-panel { max-height: calc(var(--ft-oh) - 96px); overflow-y: auto; }
+/* three or four Vibe:Lab windows need the room: the frame grows to its large size (desktop) */
+html[data-steampunk-frame="image"]:not([data-aria-device="tablet"]) body[data-theme="fischerman"].aria-shell-page:has(.vibelab-workspace:is([data-pane-count="3"], [data-pane-count="4"])) {
+  --ft-fh: min(98vh, 59.6vw);
+  --ft-ft: max(calc((100vh - var(--ft-fh)) * .5), calc(var(--aria-safe-top, 0px) + 8px));
+}
+/* tablets (alpha1136): their own picture (fterm-frame-tablet.webp, 2000 x 1333, thin top/bottom edge, all instruments in the side columns), shown whole, no lab.
+   Opening in the picture: x 242..1758, y 67..1266 (1516 x 1199 px). */
+html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"].aria-shell-page {
+  /* alpha1136: the picture's outer edge sits ON the screen edges: full width, and the height below the status bar (stretched at most 6 % off its 1.5 : 1 proportion; the
+     rest is centred). --ft-k scales x, --ft-ky scales y. */
+  --ft-fw: 100vw;
+  --ft-fl: 0px;
+  --ft-k: calc(100vw / 2000);
+  --ft-fhh: clamp(calc(100vw * 1333 / 2000 * .94), calc(100vh - var(--aria-safe-top, 0px)), calc(100vw * 1333 / 2000 * 1.06));
+  --ft-ky: calc(var(--ft-fhh) / 1333);
+  --ft-ft: calc(var(--aria-safe-top, 0px) + (100vh - var(--aria-safe-top, 0px) - var(--ft-fhh)) / 2);
+  --ft-ol: calc(var(--ft-k) * 242);
+  --ft-ot: calc(var(--ft-ft) + var(--ft-ky) * 67);
+  --ft-ow: calc(var(--ft-k) * 1516);
+  --ft-oh: calc(var(--ft-ky) * 1199);
+}
+html[data-steampunk-frame="image"]:not([data-aria-device="phone"]) body[data-theme="fischerman"].aria-shell-page .app-shell {
+  top: var(--ft-ot) !important; left: var(--ft-ol) !important; transform: none !important;
+  width: var(--ft-ow) !important; max-width: none !important; height: var(--ft-oh) !important; max-height: none !important;
+  z-index: auto; border-radius: calc(var(--ft-k) * 30); background: #031009;
+}
+html[data-steampunk-frame="image"] body[data-theme="fischerman"].aria-shell-page .vibelab-workspace { z-index: auto; }
+/* screen look inside the opening: faint scan lines and a vignette (not on phones) */
+html:not([data-aria-device="phone"]) body[data-theme="fischerman"].aria-shell-page .app-shell::before {
+  content: ""; position: absolute; inset: 0; z-index: 30; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .14) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .38) 100%);
+}
+
+html[data-steampunk-frame="image"] body[data-theme="fischerman"] > .steampunk-frame {
+  display: block; inset: 0 auto auto 0; width: 100vw; height: 100vh; overflow: hidden; border: 0; border-radius: 0; box-shadow: none;
+}
+/* the frame picture and the effects SVG are siblings without their own stacking contexts, so the glow (mix-blend-mode: screen) blends with the picture itself */
+.ft-picture { display: none; }
+html[data-steampunk-frame="image"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture {
+  display: block; position: absolute; left: var(--ft-fl); top: var(--ft-ft); width: var(--ft-fw); height: calc(var(--ft-k) * 1200); pointer-events: none;
+  background-image: var(--fischerman-frame-image); background-size: 100% 100%; background-repeat: no-repeat;
+}
+html[data-steampunk-frame="image"][data-aria-device="desktop"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture { filter: drop-shadow(0 calc(var(--ft-k) * 16) calc(var(--ft-k) * 26) rgba(0, 0, 0, .6)); }
+html[data-steampunk-frame="image"] body[data-theme="fischerman"] > .steampunk-frame .steampunk-frame__glass {
+  display: block; position: absolute; top: var(--ft-ot); left: var(--ft-ol); width: var(--ft-ow); height: var(--ft-oh); border-radius: calc(var(--ft-k) * 30);
+  background: linear-gradient(118deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 30%);
+  box-shadow: inset 0 0 calc(var(--ft-k) * 34) rgba(0, 0, 0, .6);
+}
+body[data-theme="fischerman"] > .steampunk-frame .steampunk-frame__steam { display: none !important; }
+.fischerman-fx, .fischerman-fx-t, .fischerman-fx-p, .fischerman-fx-tp, .fischerman-lab, .ft-picture-t, .ft-picture-p, .ft-picture-tp { display: none; }
+html[data-steampunk-frame="image"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx {
+  display: block; position: absolute; left: var(--ft-fl); top: var(--ft-ft); width: var(--ft-fw); height: calc(var(--ft-k) * 1200); pointer-events: none; overflow: visible;
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture, html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx { display: none; }
+html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture-t {
+  display: block; position: absolute; left: var(--ft-fl); top: var(--ft-ft); width: var(--ft-fw); height: var(--ft-fhh); pointer-events: none;
+  background-image: var(--fischerman-frame-tablet-image); background-size: 100% 100%; background-repeat: no-repeat;
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx-t {
+  display: block; position: absolute; left: var(--ft-fl); top: var(--ft-ft); width: var(--ft-fw); height: var(--ft-fhh); pointer-events: none; overflow: visible;
+}
+/* alpha1136: the phone picture (852 x 1846, opening x28..824 y92..1711, rounded corners) fills the screen below the status bar zone. It only fits a phone in portrait with the full layout height
+   (home-screen app: about 0.43 to 0.50 wide-to-high); a browser with bars, a small phone or the keyboard fall back to the plain screen. shell.js decides, this is the layout. */
+/* iOS draws a dark fade over the status bar zone (safe-area-inset-top), so the phone picture starts BELOW it (read at the root, where --aria-safe-top is still the real inset) */
+html[data-steampunk-frame="image"][data-aria-device="phone"] { --ft-pt: var(--aria-safe-top, 0px); --ft-ph: calc(100vh - var(--aria-safe-top, 0px)); }
+html[data-steampunk-frame="image"][data-aria-device="phone"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture,
+html[data-steampunk-frame="image"][data-aria-device="phone"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx { display: none; }
+html[data-steampunk-frame="image"][data-aria-device="phone"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture-p {
+  display: block; position: absolute; inset: var(--ft-pt) 0 0 0; pointer-events: none;
+  background-image: var(--fischerman-frame-phone-image); background-size: 100% 100%; background-repeat: no-repeat;
+}
+html[data-steampunk-frame="image"][data-aria-device="phone"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx-p {
+  display: block; position: absolute; inset: var(--ft-pt) 0 0 0; width: 100%; height: calc(100% - var(--ft-pt)); pointer-events: none; overflow: visible;
+}
+html[data-steampunk-frame="image"][data-aria-device="phone"] body[data-theme="fischerman"] > .steampunk-frame .steampunk-frame__glass { display: none; }
+html[data-steampunk-frame="image"][data-aria-device="phone"]:not(.aria-keyboard-open) body[data-theme="fischerman"].aria-shell-page .app-shell {
+  --aria-safe-top: 0px; --aria-safe-bottom: 0px; --aria-safe-left: 0px; --aria-safe-right: 0px;
+  top: calc(var(--ft-pt) + var(--ft-ph) * 92 / 1846) !important; left: calc(100vw * 28 / 852) !important; transform: none !important;
+  width: calc(100vw * 796 / 852) !important; max-width: none !important;
+  height: calc(var(--ft-ph) * 1619 / 1846) !important; max-height: none !important;
+  border-radius: calc(100vw * .085); background: #031009;
+}
+html[data-steampunk-frame="image"][data-aria-device="phone"]:not(.aria-keyboard-open) body[data-theme="fischerman"].aria-shell-page .topbar { padding-left: 18px !important; padding-right: 18px !important; }
+html[data-steampunk-frame="image"][data-aria-device="phone"]:not(.aria-keyboard-open) body[data-theme="fischerman"].aria-shell-page :is(.chat-form, .vibelab-composer) { padding: 6px 18px 16px !important; }
+/* alpha1136: tablets in PORTRAIT get their own picture (fterm-frame-tablet-portrait.webp, 1400 x 2000, opening x26..1373 y76..1873, LEDs and dial in the bottom band): full width, height below the status
+   bar, stretched at most 8 %. shell.js sets data-ft-orient and decides whether it fits. */
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"].aria-shell-page {
+  --ft-fw: 100vw; --ft-fl: 0px; --ft-k: calc(100vw / 1400);
+  --ft-fhh: clamp(calc(100vw * 2000 / 1400 * .92), calc(100vh - var(--aria-safe-top, 0px)), calc(100vw * 2000 / 1400 * 1.08));
+  --ft-ky: calc(var(--ft-fhh) / 2000);
+  --ft-ft: calc(var(--aria-safe-top, 0px) + (100vh - var(--aria-safe-top, 0px) - var(--ft-fhh)) / 2);
+  --ft-ol: calc(var(--ft-k) * 26); --ft-ot: calc(var(--ft-ft) + var(--ft-ky) * 76);
+  --ft-ow: calc(var(--ft-k) * 1348); --ft-oh: calc(var(--ft-ky) * 1798);
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture-t,
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx-t,
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"] > .steampunk-frame .steampunk-frame__glass { display: none; }
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"] > .steampunk-frame .ft-picture-tp {
+  display: block; position: absolute; left: 0; top: var(--ft-ft); width: 100vw; height: var(--ft-fhh); pointer-events: none;
+  background-image: var(--fischerman-frame-tablet-portrait-image); background-size: 100% 100%; background-repeat: no-repeat;
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"] > .steampunk-frame .fischerman-fx-tp {
+  display: block; position: absolute; left: 0; top: var(--ft-ft); width: 100vw; height: var(--ft-fhh); pointer-events: none; overflow: visible;
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"].aria-shell-page .app-shell {
+  --aria-safe-top: 0px; --aria-safe-bottom: 0px; --aria-safe-left: 0px; --aria-safe-right: 0px;
+  border-radius: calc(var(--ft-k) * 60);
+}
+html[data-steampunk-frame="image"][data-aria-device="tablet"][data-ft-orient="portrait"] body[data-theme="fischerman"].aria-shell-page :is(.chat-form, .vibelab-composer) { padding: 6px 24px 18px !important; }
+/* the lab (desktop only) sits BEHIND the app (the frame is an overlay above it): drawn like background-size "cover", anchored at the top so the pipes stay; its own small effects scale with it */
+html[data-steampunk-frame="image"][data-aria-device="desktop"] body[data-theme="fischerman"] .fischerman-lab {
+  display: block; position: fixed; top: 0; width: max(100vw, 177.69vh); left: calc((100vw - max(100vw, 177.69vh)) / 2); aspect-ratio: 1672 / 941;
+  background-image: var(--fischerman-lab-image); background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none;
+}
+.fischerman-lab svg { display: block; width: 100%; height: 100%; }
+
+/* alpha1131: no status line at the bottom any more (owner 2026-11-16: it did not fit the frame); the plate JS still runs on the hidden bar and drives the lamp states. */
+body[data-theme="fischerman"] > .steampunk-frame .steampunk-frame__bar { display: none !important; }
+
+/* slim frame for windows too small (or not landscape) for the picture: bronze border, status strip at the bottom; the app only gives up the strip */
+html[data-steampunk-frame="fallback"]:not([data-aria-device="phone"]) body[data-theme="fischerman"] > .steampunk-frame {
+  display: block; border: 4px solid #3b2a17; border-radius: 8px; box-shadow: inset 0 0 0 2px #120c06, inset 0 0 30px rgba(0, 0, 0, .8), 0 0 14px rgba(0, 0, 0, .6);
+}
+html[data-aria-device="phone"]:not([data-steampunk-frame="image"]) body[data-theme="fischerman"] > .steampunk-frame, html[data-aria-device="phone"].aria-keyboard-open body[data-theme="fischerman"] > .steampunk-frame { display: none; }
+
+/* life on the picture. State comes from the plate JS: html[data-plate-level] = idle | run | wait, body.app-busy while a request runs.
+   idle: the tube breathes, the lamps rest, the spark gap crackles now and then, the needle hangs low.
+   run / busy: the spark runs up the gap without a break, the tube and lamp 1 pulse, the needle swings up and trembles. wait: lamp 1 red, needle high. */
+.ft-glow { mix-blend-mode: screen; opacity: .45; animation: ft-breathe 4s ease-in-out infinite; }
+.ft-tube { animation-duration: 3.8s; }
+html[data-plate-level="run"] .ft-tube { animation-duration: 1.8s; }
+body.app-busy .ft-tube { animation-duration: 1.2s; }
+.ft-lamp { mix-blend-mode: screen; opacity: .5; animation: ft-breathe 3.2s ease-in-out infinite; }
+.ft-lamp-3 { animation-duration: 5.4s; animation-delay: -2s; }
+.ft-lamp-2 { opacity: 0; animation: none; }
+html[data-plate-level="run"] .ft-lamp-1 { animation: ft-pulse 1.2s ease-in-out infinite; }
+html[data-plate-level="wait"] .ft-lamp-1 { animation: none; opacity: 0; }
+.ft-lamp-1w { mix-blend-mode: screen; opacity: 0; }
+html[data-plate-level="wait"] .ft-lamp-1w { animation: ft-pulse .8s ease-in-out infinite; }
+body.app-busy .ft-lamp-2 { animation: ft-pulse .9s ease-in-out infinite; }
+.ft-arc { mix-blend-mode: screen; opacity: 0; animation: ft-burst 7s steps(1, end) infinite; }
+.ft-arc path { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.ft-arc .ft-arc-glow { stroke: #4dff94; stroke-width: 11; }
+.ft-arc .ft-arc-core { stroke: #eafff1; stroke-width: 2.6; }
+.ft-arc-a path { animation: ft-flick-a .34s steps(1, end) infinite; }
+.ft-arc-b path { animation: ft-flick-b .47s steps(1, end) infinite; }
+.ft-arc-c path { animation: ft-flick-c .61s steps(1, end) infinite; }
+.ft-arc .ft-arc-run { stroke: #ffffff; stroke-width: 3.4; stroke-dasharray: 70 620; opacity: 0; animation: ft-rise .55s linear infinite; }
+html[data-plate-level="wait"] .ft-arc { animation: ft-burst 2.4s steps(1, end) infinite; }
+html[data-plate-level="run"] .ft-arc, body.app-busy .ft-arc { opacity: 1; animation: none; }
+html[data-plate-level="run"] .ft-arc .ft-arc-run, body.app-busy .ft-arc .ft-arc-run { opacity: .9; }
+.ft-lcd-text { font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: 23px; font-weight: 700; letter-spacing: 2px; fill: #1d2713; opacity: .85; }
+.ft-vu-needle { transform-origin: 1309px 1128px; transform: rotate(-42deg); transition: transform .9s ease; }
+.ft-vu-t { transform-origin: 1309px 1128px; animation: ft-vu-idle 6s ease-in-out infinite; }
+html[data-plate-level="wait"] .ft-vu-needle { transform: rotate(30deg); }
+html[data-plate-level="run"] .ft-vu-needle, body.app-busy .ft-vu-needle { transform: rotate(0deg); }
+html[data-plate-level="run"] .ft-vu-t, body.app-busy .ft-vu-t { animation: ft-vu-run 1.6s ease-in-out infinite; }
+.ft-needle { transform-origin: 327px 1094px; transform: rotate(-52deg); transition: transform .9s ease; }
+.ft-needle-t { transform-origin: 327px 1094px; animation: ft-tremble 3.6s ease-in-out infinite; }
+html[data-plate-level="run"] .ft-needle { transform: rotate(24deg); }
+html[data-plate-level="wait"] .ft-needle { transform: rotate(62deg); }
+body.app-busy .ft-needle { transform: rotate(24deg); }
+body.app-busy .ft-needle-t { animation-duration: 1s; }
+/* lab effects (desktop): nixie tubes breathe, the flask pulses, the radar sweeps, steam rises */
+.ft-lab-nixie { animation-duration: 3.4s; }
+.ft-lab-radar { transform-origin: 1601px 372px; animation: ft-spin 4.2s linear infinite; }
+.ft-bubble { fill: rgba(225, 255, 215, .65); opacity: 0; transform-box: fill-box; transform-origin: center; animation: ft-bubble 2.8s ease-in infinite; }
+.ft-steam { fill: #cfd6cf; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ft-steam 5.4s ease-out infinite; }
+@keyframes ft-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@keyframes ft-breathe { 0%, 100% { opacity: .38; } 50% { opacity: .95; } }
+@keyframes ft-tremble { 0%, 100% { transform: rotate(-1deg); } 25% { transform: rotate(.9deg); } 55% { transform: rotate(-.5deg); } 80% { transform: rotate(1.3deg); } }
+@keyframes ft-vu-idle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.8deg); } }
+@keyframes ft-vu-run { 0%, 100% { transform: rotate(-22deg); } 12% { transform: rotate(20deg); } 25% { transform: rotate(-8deg); } 41% { transform: rotate(32deg); } 55% { transform: rotate(-26deg); } 72% { transform: rotate(12deg); } 86% { transform: rotate(28deg); } }
+@keyframes ft-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ft-burst { 0%, 100% { opacity: 0; } 62% { opacity: 0; } 63% { opacity: .55; } 68% { opacity: 0; } 83% { opacity: 0; } 84% { opacity: .4; } 86% { opacity: 0; } }
+@keyframes ft-flick-a { 0% { opacity: 1; } 33% { opacity: 0; } 55% { opacity: .9; } 78% { opacity: 0; } }
+@keyframes ft-flick-b { 0% { opacity: 0; } 25% { opacity: 1; } 60% { opacity: 0; } 82% { opacity: .8; } }
+@keyframes ft-flick-c { 0% { opacity: .8; } 20% { opacity: 0; } 48% { opacity: 1; } 70% { opacity: 0; } 90% { opacity: .9; } }
+@keyframes ft-rise { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -690; } }
+@keyframes ft-bubble { 0% { opacity: 0; transform: translateY(0) scale(.7); } 15% { opacity: .85; } 85% { opacity: .7; } 100% { opacity: 0; transform: translateY(-66px) scale(1.15); } }
+@keyframes ft-steam { 0% { opacity: 0; transform: translateY(0) scale(.5); } 18% { opacity: .42; } 100% { opacity: 0; transform: translateY(-95px) scale(2.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ft-glow, .ft-lamp, .ft-lamp-1w, .ft-arc, .ft-arc path, .ft-needle-t, .ft-vu-t, .ft-lab-radar, .ft-steam, .ft-bubble { animation: none !important; }
+  .ft-glow, .ft-lamp-1, .ft-lamp-3 { opacity: .7; }
+  .ft-needle, .ft-vu-needle { transition: none; }
+}
+
+/* alpha1141: lab gadgets - blinking lamps on the control panels, an oscilloscope whose wave follows the app state (shell.js), the lab dims and warms with the local time of day (shell.js sets the filter) */
+.fischerman-lab { transition: filter 4s ease; }
+.ft-led { mix-blend-mode: screen; opacity: .35; animation: ft-led-a var(--d, 2.4s) ease-in-out infinite; animation-delay: var(--o, 0s); }
+.ft-led-b { animation-name: ft-led-b; animation-timing-function: steps(1, end); }
+.ft-led-c { animation-name: ft-led-c; }
+html[data-plate-level="run"] .ft-led, body.app-busy .ft-led { animation-duration: calc(var(--d, 2.4s) * .4); }
+@keyframes ft-led-a { 0%, 100% { opacity: .25; } 50% { opacity: .95; } }
+@keyframes ft-led-b { 0% { opacity: .95; } 38% { opacity: .15; } 46% { opacity: .9; } 70% { opacity: .15; } 78% { opacity: .95; } 100% { opacity: .95; } }
+@keyframes ft-led-c { 0%, 100% { opacity: .9; } 20% { opacity: .55; } 22% { opacity: .95; } 60% { opacity: .85; } 64% { opacity: .3; } 68% { opacity: .9; } }
+.ft-scope-wave, .ft-scope-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ft-scope-wave { stroke: #8dff98; stroke-width: 1.9; }
+.ft-scope-glow { stroke: #3fe05a; stroke-width: 5; opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .ft-led { animation: none !important; opacity: .7; } .fischerman-lab { transition: none; } }
+
+body[data-theme="fischerman"] { --ui-control-radius: 3px; }
+body[data-theme="fischerman"] :is(.ui-secondary-action, .ui-primary-action, .ui-tertiary-action, .ui-danger-action, .ui-tab, button, select, input, textarea, .chat-switcher-trigger, .shell-quota-chip, .meta-badge) { border-radius: 3px; }
+body[data-theme="fischerman"] :is(.ui-page-frame, .ui-card, .app-card, .config-card, .assistant-card, .msg, .vibelab-pane, .topbar, .alert) { border-radius: 4px; }
+body[data-theme="fischerman"] :is(h1, h2, h3, .ui-page-title, .page-title, .assistant-heading) { font-family: var(--aria-heading-font); letter-spacing: .06em; }
+body[data-theme="fischerman"] :is(.ui-tab, [data-aria-section-tabs] a, .aria-section-tabs a) { font-family: var(--aria-heading-font); letter-spacing: .08em; text-transform: uppercase; }
+body[data-theme="fischerman"] :is(.memory-subnav-item, .notes-folder-link, .pill, .brand-admin-pill, .user-pill, .stats-overview__chip, .stats-overview__status, .stats-overview__freshness, .stats-overview__version, .vibelab-context-chip, .vibelab-activity-chip, .context-help-link, [data-aria-section-tabs] a, .aria-section-tabs a, .vibelab-tabs a, .user-menu-account-toggle-state) { border-radius: 3px; }
+body[data-theme="fischerman"] :is(.floating-card, .aria-page-header, .ui-settings-section, .config-group-card, .config-layout, .config-domain-section, .stat-card, .notes-card, .notes-sidebar, .notes-workspace, .ui-action-card, .ui-info-panel, .ui-danger-zone, .vibelab-agent-run-current) { border-radius: 4px; }
+
+/* alpha1128: the Fischerman opening starts below the status bar (--ft-ot keeps the safe-area inset), so the header must not add the inset again. */
+html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"].aria-shell-page .topbar, html[data-steampunk-frame="image"][data-aria-device="tablet"] body[data-theme="fischerman"].aria-shell-page:has(.vibelab-shell) .topbar { height: 76px !important; min-height: 76px !important; max-height: 76px !important; padding-top: 6px !important; }
+
+/* alpha1128: Vibe:Lab on tablets already shows the admin pill on the right (user pill) - not twice. */
+html[data-aria-device="tablet"] body.aria-shell-page:has(.vibelab-shell) .app-shell .brand-admin-pill { display: none !important; }
+
+/* alpha1146: on a wide desktop the section tabs sit in the header row next to the workspace picker (frees one row for the chat). Other devices keep the tab bar below the header. */
+@media(min-width:1200px){
+  html[data-aria-device="desktop"] .vibelab-project-select{flex:0 1 24rem}
+  html[data-aria-device="desktop"] .vibelab-toolbar-tabs{display:block;flex:0 0 auto;margin-right:auto}
+  html[data-aria-device="desktop"] .vibelab-toolbar-tabs .memory-subnav{margin:0;border:0;padding:0;background:transparent}
+  html[data-aria-device="desktop"] .vibelab-toolbar-tabs .memory-subnav-item{min-height:2.1rem}
+  html[data-aria-device="desktop"] body.aria-shell-page .vibelab-shell>.memory-subnav{display:none}
+}
+
+/* alpha1147: approval answers are the most critical taps; touch targets reach 44 px on phone and iPad. */
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-approval-actions button,html[data-aria-device="tablet"] body.aria-shell-page .vibelab-approval-actions button,html[data-aria-device="phone"] body.aria-shell-page .vibelab-approval-more>summary,html[data-aria-device="tablet"] body.aria-shell-page .vibelab-approval-more>summary{min-block-size:44px}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-approval-more>summary,html[data-aria-device="tablet"] body.aria-shell-page .vibelab-approval-more>summary{min-inline-size:44px;display:grid;place-items:center}
+
+/* alpha1148 Vibe:Lab consistency pass: info popovers, touch targets, banner/terminal fixes (device rules live here, not in vibelab.css) */
+.shell-attention-band{gap:.35rem}
+.vibelab-title-row{display:flex;align-items:center;gap:.25rem;min-width:0;flex-wrap:nowrap}
+.vibelab-title-row>:is(h1,h3,h4){margin:0;min-width:0}
+.vibelab-info-inline{position:relative;flex:0 0 auto;width:auto}
+.vibelab-info-inline>summary{width:2rem;min-width:2rem;min-height:2rem}
+.vibelab-info-inline>.aria-page-info__panel{top:calc(100% + .35rem);bottom:auto;left:0;right:auto;width:min(26rem,calc(100vw - 2rem))}
+.vibelab-help-list{margin:0}.vibelab-help-list dt{margin-top:.5rem;font-weight:600}.vibelab-help-list dt:first-child{margin-top:0}.vibelab-help-list dd{margin:.1rem 0 0}
+.vibelab-terminal-warning{display:flex;align-items:center;gap:.25rem}
+.vibelab-terminal-warning>.vibelab-info-inline>summary{width:1.6rem;min-width:1.6rem;min-height:1.6rem}
+.vibelab-context-chip.is-empty{display:none}
+.vibelab-terminal{position:relative}
+.vibelab-terminal [data-terminal-reconnect]{position:absolute;inset-inline-end:.75rem;inset-block-start:.75rem;z-index:5}
+.vibelab-terminal .vibelab-terminal-status{position:absolute;inset-inline-end:.75rem;inset-block-start:.75rem;z-index:5;padding:.25rem .6rem;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:.8rem;pointer-events:none}
+html body.aria-shell-page :is(.vibelab-info,.vibelab-info-inline)[open]{position:relative;display:block}
+html body.aria-shell-page :is(.vibelab-info,.vibelab-info-inline)[open]>summary{grid-column:auto;grid-row:auto}
+html body.aria-shell-page :is(.vibelab-info,.vibelab-info-inline)[open]>.aria-page-info__panel{position:absolute;grid-column:auto;grid-row:auto;width:min(22rem,calc(100vw - 2rem));max-height:none;box-shadow:var(--shadow)}
+html[data-aria-device="phone"] .connection-overview-shell [data-aria-section-tabs]{flex-wrap:wrap;overflow-x:visible}
+html[data-aria-device="phone"] .connection-overview-shell [data-aria-section-tabs] a{flex:0 1 auto;min-width:0}
+html:is([data-aria-device="phone"],[data-aria-device="tablet"]) :is(.vibelab-result-copy,.vibelab-turn-tool,.vibelab-run-icon,.vibelab-run-menu>summary,.vibelab-transfer button,.vibelab-host-unreachable button,.vibelab-pane-close,.vibelab-info>summary,.vibelab-info-inline>summary,.vibelab-attached-agent-list button,.vibelab-attach-agent-form button,.vibelab-composer .composer-actions button,.vibelab-pane-head-actions summary,.vibelab-shell .aria-page-info>summary){box-sizing:border-box;min-block-size:44px;min-inline-size:44px;display:inline-flex;align-items:center;justify-content:center}
+html:is([data-aria-device="phone"],[data-aria-device="tablet"]) body.aria-shell-page :is(.vibelab-project-select select,.vibelab-pane-head-actions select,.vibelab-pane [data-agent-picker-select],.vibelab-attach-agent-form select,.vibelab-agent-settings-form :is(select,input)){box-sizing:border-box;min-block-size:44px;height:auto}
+html:is([data-aria-device="phone"],[data-aria-device="tablet"]) .vibelab-pane>.vibelab-host-unreachable{box-sizing:border-box;padding-block:.15rem;min-block-size:44px}
+.vibelab-terminal-warning{overflow:visible!important;position:relative;z-index:6}
+html:is([data-aria-device="phone"],[data-aria-device="tablet"]) body.aria-shell-page:has(.vibelab-shell) .vibelab-pane .vibelab-agent-composer [data-agent-picker-select]{block-size:auto;min-block-size:44px}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .vibelab-composer-subline{margin-block:-.15rem}   /* the 44px picker keeps its tap area; the row gives back a few px so the transcript keeps its room */
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-terminal-warning{padding-block:0;min-height:0}
+
+/* alpha1159: second row moved into the top header on a wide desktop window (see shell.js "topbar-dock") */
+.topbar-dock{display:none}
+html.aria-header-docked .topbar-dock{display:flex;align-items:center;justify-content:center;gap:.45rem;flex:1 1 auto;min-width:0;margin:0 .6rem}
+html.aria-header-docked .topbar-dock[hidden]{display:none}
+html.aria-header-docked .vibelab-shell>.aria-page-header,html.aria-header-docked .vibelab-shell>.memory-subnav{display:none!important}
+html.aria-header-docked .topbar-dock .vibelab-toolbar{position:static;flex:0 1 auto;width:auto!important;max-width:none;max-height:none;min-height:0;margin:0!important;padding:0;flex-wrap:nowrap;overflow:visible;gap:.4rem}
+html.aria-header-docked .topbar-dock .vibelab-toolbar>form{flex:0 1 13rem;min-width:7rem}
+html.aria-header-docked .topbar-dock .vibelab-toolbar-tabs{display:flex!important;align-items:center;gap:.3rem}
+html.aria-header-docked .topbar-dock .vibelab-toolbar-tabs .memory-subnav{display:flex;gap:.3rem;margin:0;padding:0;border:0;background:none}
+html.aria-header-docked .topbar-dock .memory-subnav-item{padding:.35rem .5rem;min-width:2.5rem;justify-content:center}
+html.aria-header-docked .topbar-dock .memory-subnav-item>span:not(.memory-subnav-icon){display:none}
+html.aria-header-docked .topbar-dock .vibelab-layout-popover>summary{font-size:0;min-width:2.5rem;text-align:center}
+html.aria-header-docked .topbar-dock .vibelab-layout-popover>summary::before{content:"\25A6";font-size:1.05rem;line-height:1}
+html.aria-header-docked .topbar-dock .vibelab-layout-popover-panel,html.aria-header-docked .topbar-dock .vibelab-workspace-menu-panel{z-index:var(--shell-z-menu,60)}
+html.aria-header-docked .topbar-dock .chat-switcher{margin:0;flex:0 1 26rem;min-width:14rem}
+html.aria-header-docked .topbar-dock .chat-switcher>summary{box-sizing:border-box;width:100%;justify-content:space-between;padding:.45rem .8rem;border:1px solid var(--border);border-radius:.6rem;background:var(--panel)}
+html.aria-header-docked .topbar-dock .chat-switcher-panel{left:50%;transform:translateX(-50%);max-width:min(28rem,90vw)}
+
+/* alpha1159: the "layout was changed elsewhere" note floats over the windows. In flow it pushed the panes down by its own height,
+   so the bottom of the active window (composer buttons) was cut off until the page was reloaded. */
+.vibelab-workspace [data-vibelab-layout-notice]:not([hidden]){position:fixed;top:calc(var(--vibelab-shell-top,100px) + .5rem);left:50%;transform:translateX(-50%);z-index:var(--shell-z-toast,70);box-sizing:border-box;max-width:min(36rem,90vw);margin:0;padding:.4rem .8rem;border:1px solid var(--border);border-radius:.5rem;background:var(--panel);color:var(--text);box-shadow:var(--shadow);pointer-events:none}
+html.aria-header-docked .topbar>.topnav{flex:0 0 auto}
+html.aria-header-docked .topbar-dock{flex:1 1 0}
+html.aria-header-docked .topbar-dock .vibelab-toolbar>form{flex:0 1 13rem;min-width:6rem}
+/* the buttons never shrink away (they collapsed to width 0 in a narrow frame opening); only the workspace select gives room */
+html.aria-header-docked .topbar-dock .vibelab-toolbar>:not(.vibelab-project-select){flex:0 0 auto;min-width:auto}
+html.aria-header-docked .topbar-dock .vibelab-toolbar>.vibelab-project-select{flex:1 1 10rem;min-width:5rem;max-width:16rem}
+html.aria-header-docked .topbar-dock .vibelab-project-select select{width:100%;min-width:0;max-width:none}
+html.aria-header-docked .topbar-dock .vibelab-toolbar-tabs .memory-subnav{flex-wrap:nowrap}
+html.aria-header-docked .topbar-dock>.aria-page-info{flex:0 0 auto}
+
+/* alpha1159/1161: quiet cost line above the agent composer (spent of budget), amber at 80 %, red when used up */
+.vibelab-budget-note{padding:.2rem .75rem;font-size:.75rem;color:var(--muted)}
+.vibelab-budget-note.is-warn{color:var(--warning,#e0a030)}
+.vibelab-budget-note.is-exhausted{color:var(--danger,#e05a5a);font-weight:600}
+
+/* alpha1162: break-all split ordinary words at the line end ("Bea|t", "Musik-Bu|s"); overflow-wrap:anywhere still breaks unbroken strings. */
+
+/* alpha1163: apply progress and the "save state first" box on the transfer card. */
+.vibelab-merge-working{margin:.4rem 0;color:var(--muted)}
+.vibelab-save-state{display:grid;gap:.45rem;margin:.5rem 0;padding:.6rem .7rem;border:1px solid var(--vibelab-led-warn,#f3b23d);border-radius:var(--ui-control-radius)}
+.vibelab-save-state p{margin:0}
+.vibelab-save-state-files{margin:0;padding-left:1.1rem;max-block-size:8rem;overflow:auto;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.78rem}
+.vibelab-save-state-note{color:var(--muted);font-size:.78rem}
+
+/* alpha1165: ARIA's own lines in a run (apply / undo / save state) are marked, so they do not read as the agent's words. */
+.vibelab-agent-progress.is-aria-note{border-left:3px solid var(--accent,#79f2b0);padding-left:.55rem;margin:.5rem 0}
+.vibelab-aria-note-label{font-size:.72em;letter-spacing:.08em;text-transform:uppercase;opacity:.85;margin-right:.35rem}
+.vibelab-transfer.is-merged .vibelab-merge-hash{margin-left:.5rem}
+.vibelab-transfer.is-merged [data-agent-merge-undo]{margin-left:.6rem}
+
+/* alpha1166: settings options that belong to one theme only (the hidden attribute must win over the form's label/grid display) */
+.editor-form .appearance-theme-only[hidden],.editor-form label[data-hide-for][hidden]{display:none}
+.editor-form .appearance-frame-details summary{cursor:pointer;opacity:.85}
+
+/* alpha1166 (owner, iPhone): the agent input gets the whole width and at least three lines; the buttons and the model label sit in ONE slim row under it;
+   the agent picker lives in the ⋯ menu (placePickers moves it), so nothing is stacked above or beside the input any more. */
+@media (min-height:501px){
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto auto!important;grid-template-rows:auto auto!important;column-gap:.4rem;row-gap:.35rem;align-items:center}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .textarea-wrap{grid-column:1/-1!important;grid-row:1;width:auto!important;min-width:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer textarea{box-sizing:border-box;width:100%;height:auto;min-height:3.4rem;max-height:34vh;padding-block:.55rem;line-height:1.3}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>.vibelab-actions-menu{grid-column:1;grid-row:2;align-self:center}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>.vibelab-model-chip{display:block!important;grid-column:2;grid-row:2;justify-self:start;align-self:center;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>[data-vibelab-stop]{grid-column:3;grid-row:2;justify-self:end;align-self:center}
+html[data-aria-device="phone"] body.aria-shell-page:has(.vibelab-shell) .vibelab-agent-composer .composer-actions>button[type="submit"]{grid-column:4;grid-row:2;align-self:center}
+}
+.vibelab-menu-agent{display:grid;gap:.25rem;padding:.45rem .6rem .55rem;border-bottom:1px solid var(--line,rgba(255,255,255,.14))}
+.vibelab-menu-agent>span{font-size:.78rem;opacity:.8}
+.vibelab-menu-agent select{width:100%;box-sizing:border-box;min-block-size:44px;max-width:100%}
+
+/* alpha1167 (owner iPhone, real WebKit): the "not applied yet" card must never squeeze its words ("übernom men") and the older-runs link must not hide under the run's action row. */
+.vibelab-agent-run-current .vibelab-transfer{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;overflow-wrap:normal;word-break:normal}
+.vibelab-agent-run-current .vibelab-transfer>span{flex:1 1 auto;min-width:max-content;width:auto}
+.vibelab-agent-run-current .vibelab-transfer>details{flex:0 0 auto}
+.vibelab-agent-run-current .vibelab-transfer button{flex:1 1 11rem;width:auto;min-width:0;overflow-wrap:normal;word-break:normal;hyphens:none}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-stream>.vibelab-archive-line{min-height:2.25rem;margin-top:.4rem;padding:0;position:relative;z-index:0;align-items:center}
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-agent-stream>.vibelab-archive-line .vibelab-archive-link{position:static;transform:none;margin:0}
+
+/* alpha1168: appearance builder block on the appearance settings page */
+.appearance-custom{margin:1rem 0;padding:.8rem 1rem 1rem;border:1px solid var(--border);border-radius:var(--ui-control-radius,10px);min-width:0}
+.appearance-custom>legend{padding:0 .4rem;font-weight:600}
+.appearance-custom-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.8rem 1.2rem;margin-bottom:.8rem}
+.appearance-custom-grid>label{display:flex;flex-direction:column;align-items:stretch;gap:.3rem;min-width:0;margin:0}
+.appearance-custom-grid input[type="color"]{box-sizing:border-box;width:100%;height:2.4rem;padding:.15rem;cursor:pointer}
+.appearance-custom-grid select{width:100%;min-width:0}
+.appearance-range{display:flex;align-items:center;gap:.6rem;min-width:0}
+.appearance-range>input[type="range"]{-webkit-appearance:auto;appearance:auto;accent-color:var(--accent);flex:1;min-width:0;width:auto;height:auto;min-height:0;padding:0;border:0;background:transparent;box-shadow:none}
+.appearance-range>output{min-width:3.2rem;text-align:right;font-variant-numeric:tabular-nums}
+
+/* alpha1169: the load chip shows only the number of the worst value ("● 82 %"); colour = level: green < 70, yellow from 70, orange from 80, red from 90.
+   The click opens the rings with every name and value. */
+body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip.is-ok{color:var(--vibelab-led-ok,#27c66f)}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip.is-warn{color:var(--vibelab-led-warn,#f3b23d)}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip.is-alert{color:var(--vibelab-led-alert,#f0803c)}
+body.aria-shell-page:has(.vibelab-shell) .vibelab-status-chip.is-danger{color:var(--vibelab-led-danger,#ef6262)}
+.vibelab-gauge.is-alert{color:var(--vibelab-led-alert,#f0803c)}
+
+/* alpha1168: on a phone the run's status line wraps instead of ending in "~…" (model, effort and token count stay readable) */
+html[data-aria-device="phone"] body.aria-shell-page .vibelab-run-meta{flex-wrap:wrap;white-space:normal;overflow:visible;row-gap:.1rem}
+.vibelab-rings-popover:not([hidden]){display:flex;gap:.7rem;padding-inline:.6rem}
+.vibelab-rings-popover .vibelab-gauge{min-width:2.8rem}
+
+/* alpha1170: Warp Core mark colour: a visible swatch and a sample that follows the chosen colour live */
+.appearance-warm-row{display:flex;align-items:center;gap:.7rem;margin-top:.3rem}
+.appearance-scifi-colors input[type="color"]{box-sizing:border-box;width:3.2rem;height:2.4rem;padding:.15rem;cursor:pointer;background:transparent;border:1px solid var(--border)}
+.appearance-warm-sample{display:inline-block;padding:.3rem .7rem;border-radius:999px;border:1px solid var(--sf-warm,#ff9a3c);color:var(--sf-warm,#ff9a3c);box-shadow:0 0 12px -2px var(--sf-warm,#ff9a3c);font-size:.85rem}
+
+/* alpha1174 (owner iPhone review): tab bars scroll sideways on the phone and say so; compact menu that fits; page titles never break mid-word */
+[data-aria-section-tabs].has-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.4rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.4rem), transparent); }
+[data-aria-section-tabs].has-more-left.has-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.4rem, #000 calc(100% - 2.4rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.4rem, #000 calc(100% - 2.4rem), transparent); }
+[data-aria-section-tabs].has-more-left:not(.has-more-right) { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.4rem); mask-image: linear-gradient(to right, transparent, #000 2.4rem); }
+html[data-aria-device="phone"] [data-ui-section-header="settings"][data-aria-section-tabs] { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html[data-aria-device="phone"] [data-ui-section-header="settings"][data-aria-section-tabs] a { flex: 0 0 auto; }
+html[data-aria-device="phone"] [data-ui-section-header="settings"][data-aria-section-tabs] a span { white-space: nowrap; }
+html[data-aria-device="phone"] .aria-page-header h1,
+html[data-aria-device="phone"] .aria-page-header h2 { font-size: clamp(1.15rem, 5.4vw, 1.45rem); overflow-wrap: normal; word-break: normal; hyphens: manual; min-width: 0; }
+html[data-aria-device="phone"] .user-menu-panel { max-height: calc(100dvh - 9.5rem); gap: 0.2rem; padding: 0.3rem; }
+html[data-aria-device="phone"] .user-menu-panel .user-menu-link { min-height: 40px; padding-block: 0.28rem; }
+html[data-aria-device="phone"] .user-menu-panel .user-menu-account-toggle { padding-block: 0.3rem; }
+html[data-aria-device="phone"] .user-menu-panel .user-menu-divider { margin-block: 0.1rem; }
+@media (max-height: 720px) {
+  html[data-aria-device="phone"] .user-menu-panel { max-height: calc(100dvh - 4.5rem); gap: 0.1rem; }
+  html[data-aria-device="phone"] .user-menu-panel .user-menu-link { min-height: 32px; padding-block: 0.15rem; }
+  html[data-aria-device="phone"] .user-menu-panel .user-menu-header { padding-block: 0.05rem 0.15rem; }
+}
+
+
+/* alpha1174: Warp Core colour sliders: full width, the track shows the REAL theme colour (same saturation/lightness as the accent), the thumb stays inside the colour band */
+.appearance-scifi-colors input[type="range"].appearance-hue-range{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;height:1.5rem;margin:.35rem 0;padding:0;border:1px solid var(--border);border-radius:999px;cursor:pointer;background-repeat:no-repeat;background-size:calc(100% - 22px) 100%;background-position:11px 50%;background-color:var(--panel);background-image:linear-gradient(90deg,hsl(0 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(30 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(60 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(90 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(120 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(150 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(180 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(210 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(240 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(270 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(300 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(330 var(--sf-sat,59%) var(--sf-lum,78.5%)),hsl(359 var(--sf-sat,59%) var(--sf-lum,78.5%)))}
+.appearance-scifi-colors input[type="range"].appearance-vivid-range{background-image:linear-gradient(90deg,hsl(var(--sf-h,210) 59% 78.5%),hsl(var(--sf-h,210) 100% 50%))}
+.appearance-hue-range::-webkit-slider-runnable-track{height:100%;background:transparent}
+.appearance-hue-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:0;border-radius:50%;background:#fff;border:3px solid #000;box-shadow:0 0 0 1px #fff}
+.appearance-hue-range::-moz-range-track{background:transparent;height:100%}
+.appearance-hue-range::-moz-range-thumb{box-sizing:content-box;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #000;box-shadow:0 0 0 1px #fff}
+.appearance-accent-row{display:flex;align-items:center;gap:.7rem;margin:.2rem 0 .6rem}
+.appearance-accent-sample{--sf-c:hsl(var(--sf-h,210) var(--sf-sat,59%) var(--sf-lum,78.5%));display:inline-block;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--sf-c);color:var(--sf-c);box-shadow:0 0 12px -2px var(--sf-c);font-size:.85rem}
+
+/* alpha1177: phone reading mode — top bar, project bar, window header and composer step aside; a thin bar (status, to the end, back to writing) stays. A pending approval stays visible. */
+html[data-aria-device="phone"] body.vibelab-reading :is(.topbar,[data-aria-shell-head],.topbar-dock,.vibelab-toolbar,.aria-page-header,.vibelab-pane>header,.vibelab-composer,.vibelab-agent-composer){display:none!important}
+html[data-aria-device="phone"] body.vibelab-reading .vibelab-pane{grid-template-rows:minmax(0,1fr) auto}
+html[data-aria-device="phone"] body.vibelab-reading .vibelab-workspace{padding-top:calc(var(--aria-safe-top,env(safe-area-inset-top,0px)) + 44px)}
+.vibelab-reading-bar{display:none}
+html[data-aria-device="phone"] body.vibelab-reading .vibelab-reading-bar{position:fixed;z-index:2000;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;box-sizing:border-box;padding:calc(var(--aria-safe-top,env(safe-area-inset-top,0px)) + 6px) max(12px,var(--aria-safe-right,0px)) 6px max(12px,var(--aria-safe-left,0px));background:var(--aria-stage-body);border-bottom:1px solid var(--border);font-size:.78rem}
+.vibelab-reading-bar [data-vibelab-reading-status]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.vibelab-reading-bar button{flex:0 0 auto;width:auto;min-width:0;min-height:32px;padding:0 .8rem}
+[data-vibelab-reading-toggle]{display:none}
+html[data-aria-device="phone"] [data-vibelab-reading-toggle]{display:inline-flex}
+
+/* alpha1181: on a tablet two windows sit side by side and the owner can drag the divider with a finger (portrait and landscape). The ratio is a per-device setting kept in the browser (vibelab.js), the saved 1-4 window layout is not touched. A wide invisible hit area, a visible handle line. */
+html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace:is([data-tablet-cap="2"],[data-pane-count="2"]:not([data-layout-variant="rows"])) .vibelab-pane-grid{grid-template-columns:minmax(0,var(--vibelab-tablet-a,1fr)) minmax(0,var(--vibelab-tablet-b,1fr));grid-template-rows:minmax(0,1fr)}
+html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace:is([data-tablet-cap="2"],[data-pane-count="2"]:not([data-layout-variant="rows"])) .vibelab-splitter--primary{display:block!important;position:absolute;z-index:7;top:.55rem;bottom:.55rem;right:auto;height:auto;width:28px;left:calc(.5rem + (100% - 1rem) * var(--vibelab-tablet-r,.5) - 14px);background:transparent;touch-action:none;cursor:col-resize}
+html[data-aria-device="tablet"] body.aria-shell-page .vibelab-workspace:is([data-tablet-cap="2"],[data-pane-count="2"]:not([data-layout-variant="rows"])) .vibelab-splitter--primary::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;inset-inline:auto;border-radius:2px;background:color-mix(in srgb,var(--accent) 65%,transparent);opacity:.55}

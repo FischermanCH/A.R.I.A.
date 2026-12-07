@@ -258,6 +258,33 @@ second recipe writer in the connection module.
 - Tool and settings pages remain children of their existing hub. Moving a
   control does not silently move authorization or route ownership.
 
+### Page headers after the alpha1012 rollback
+
+Authenticated page headers remain owned by their alpha1011 page-type bases and
+their explicit `page_header` blocks. The rejected alpha1012 mandatory-header
+experiment changed unrelated pages, duplicated section tabs and added a header
+to Chat. It was therefore removed in full; a future header redesign requires a
+separate owner-approved visual migration.
+
+R1 only proves page-type inheritance and R18 only proves canonical navigation.
+Neither rule can authorize a cross-site header rewrite. Visual baseline tests
+against the last accepted build are the blocking protection for out-of-scope
+pages. Vibe:Lab is the sole full-screen exception in alpha1013 and embeds the
+unchanged ARIA top bar before its own workspace toolbar.
+
+Vibe:Lab stores exchange uploads deliberately outside the project repository,
+below the configured Coding-Agent root at
+`.aria-vibelab/<user>/<project>/uploads/`. This prevents an upload from
+silently becoming a Git change. The workspace shows the host and full target
+path before upload and lists the exact path afterwards.
+
+R33 originally inspected only adjacent inline children that happened to be
+separated by a text node. Two neighbouring action links inside header and card
+action containers therefore escaped it and visually glued together. The
+collector now also inspects action rows and the shared header action area by
+their rendered rectangles; links require a visible gap even when the template
+contains no intervening text node.
+
 ## Migration review checklist
 
 - Overview, create and detail responsibilities are on distinct canonical URLs.

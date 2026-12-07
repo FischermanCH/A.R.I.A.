@@ -1,6 +1,6 @@
 # ARIA Help: Memory and Stores
 
-Updated: 2026-07-09
+Updated: 2026-11-17
 
 ## Purpose
 
@@ -11,9 +11,10 @@ ARIA uses Memory for:
 - stable facts about the user and environment
 - preferences
 - session context
-- longer-term rollups
+- older rollups (read-only, no new ones are created)
 - document RAG
-- persönliche Fakten und Vorlieben, die explizit gespeichert oder nach wiederholter Nennung angeboten wurden
+- personal facts and preferences that were explicitly saved, or offered after repeated mentions
+- Experience Memory for safe learned action patterns
 
 ## What deliberately does not go into memory automatically
 
@@ -36,11 +37,15 @@ Working memory for active tasks and previous turns.
 
 ### Rollups
 
-Compressed weekly/monthly or work-context summaries. Rollups help without pulling every old chat detail into every prompt.
+Older weekly/monthly rollups remain readable, but no new ones are created. They can be imported into the Activity journal as condensed summaries.
 
 ### Document collections
 
 RAG v1 for uploads under `/memories`. Supported formats are text, Markdown, and PDFs with embedded text. OCR/scan PDFs are not part of v1.
+
+### Experience Memory
+
+Successful, safe recipe/guardrail/action patterns can be stored as planner context. They help ARIA make suggestions but do not replace policy or guardrails.
 
 ## Recall
 
@@ -48,8 +53,8 @@ Recall can combine:
 
 1. direct facts/preferences
 2. session context
-3. rollups
-4. document guides and matching chunks
+3. document guides and matching chunks
+4. Experience Memory for action planning
 
 Chat details show sources, collection, and chunk references when document recall was used.
 
@@ -59,12 +64,15 @@ Chat details show sources, collection, and chunk references when document recall
 - `/memories/import` for new documents and memory imports
 - `/memories/auto-memory` for the personal model and its effective or historical details
 - `/memories/activity-journal` for compact user-scoped summaries of completed tool activities and agent jobs
-- `/memories/maintenance` for rollup, reindex, and explicitly scoped cleanup actions
+- `/memories/create` to add an entry manually
+- `/memories/documents` to manage imported documents (consistency check, reindex, backup/restore)
+- `/memories/maintenance` for reindex, Memory setup (Qdrant), JSON export, resetting learning suggestions and cleaning up old learning collections
+- `/memories/config` for Memory setup (Qdrant URL, API key, collections and the reindex schedule; admin only)
 - `/config/embeddings` for embedding model and safety confirmation when memory already exists
 
 ### Personal model
 
-ARIA can store a direct request to remember something as a personal detail. Its server-side learning path can offer a separate save button after a durable preference has been mentioned repeatedly. ARIA does not ask to save it in the answer text.
+ARIA can save an explicit request to remember something as a personal detail; saving goes through a confirmation. Its server-side learning path can offer a separate save button after a durable preference has been mentioned repeatedly. ARIA does not ask to save it in the answer text.
 
 Structured personal claims carry type, scope, authority, and lifecycle status. Only active claims enter the bounded personal context used by turn planning and answers; raw learning artifacts and historical or suspended claims stay visible but ineffective. `/memories/auto-memory` shows use and feedback and supports point-level suspend, reactivate, and delete controls.
 
@@ -87,7 +95,7 @@ The Memory browser is the graphical maintenance and debug view for ARIA's Qdrant
 - On the entry screen, nothing is selected; the inspector lists all collections.
 - Collection levels first show their documents or entries. The related chunks appear one level deeper.
 - Document collections show documents and then their chunks. Other collections show entries and their memory points.
-- Individual chunks, points, and documents can be deleted in the browser. Contents are deliberately not edited inline because edits require re-embedding; deleting and re-importing is safer.
+- Individual memory entries (points) and whole documents can be deleted in the browser (admin only). Single document chunks cannot be deleted; delete the whole document and re-import it. Contents are deliberately not edited inline because edits require re-embedding; deleting and re-importing is safer.
 
 ### Structure and semantic proximity
 
@@ -103,14 +111,14 @@ Memory and document entries carry an embedding fingerprint. This prevents ARIA f
 
 ## Forgetting
 
-Entries can be deleted directly in `/memories`. In chat, ARIA can recognize explicit forget requests, but destructive operations should ask for confirmation.
+Entries can be deleted directly in `/memories`. In chat, ARIA can forget personal claims after confirmation. When you delete a chat round, ARIA first shows how many linked memory entries will be forgotten with it; messages and those entries are removed only after you confirm.
 
 ## Why answers can feel thin
 
 - Memory is disabled or Qdrant is unreachable
 - embedding model changed and old entries no longer match
 - too few or wrong memories exist
-- the request is more of an action prompt and is routed to the Agentic Action Flow before RAG
+- the request is more of an action, so the agent uses tools instead of memory recall
 - Top-K or recall limits are too conservative
 
 ## Test hints

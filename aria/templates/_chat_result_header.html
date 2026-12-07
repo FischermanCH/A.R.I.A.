@@ -1,0 +1,13 @@
+{% from "_icons.html" import icon %}
+{% set result_intent = (badge_intent or '')|string %}
+{% set result_event = (agent_job_event_key or '')|string %}
+{% if 'error' in result_intent or result_event == 'error' %}
+  {% set result_label = tr(request, 'chat.result_failed', '⚠ Fehlgeschlagen') %}
+{% elif 'cancel' in result_intent or result_event == 'cancelled' %}
+  {% set result_label = tr(request, 'chat.result_cancelled', '■ Abgebrochen') %}
+{% elif agent_job_id and (not agent_job_notice or result_intent in ['agent_job_detached', 'agent_job_paused', 'agent_job_budget_reached', 'agent_job_awaiting_confirmation']) %}
+  {% set result_label = tr(request, 'chat.result_running', 'Läuft') %}
+{% else %}
+  {% set result_label = tr(request, 'chat.result_success', '✓ Ergebnis') %}
+{% endif %}
+<header class="chat-result-head"><strong>{{ result_label }}</strong><button type="button" class="ui-secondary-action" data-copy-chat-result aria-label="{{ tr(request, 'chat.copy_result', 'Ergebnis kopieren') }}">{{ icon('copy') }} <span>{{ tr(request, 'chat.copy', 'Kopieren') }}</span></button></header>

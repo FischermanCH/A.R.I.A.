@@ -462,6 +462,7 @@ def build_connection_mutation_handlers(deps: ConnectionMutationHandlerDeps) -> C
         alert_skill_errors: str = Form("0"),
         alert_connection_changes: str = Form("0"),
         alert_system_events: str = Form("0"),
+        alert_vibelab_events: str = Form("0"),
     ) -> RedirectResponse:
         try:
             lang = str(getattr(request.state, "lang", "de") or "de")
@@ -482,6 +483,7 @@ def build_connection_mutation_handlers(deps: ConnectionMutationHandlerDeps) -> C
                 "alert_skill_errors": str(alert_skill_errors).strip().lower() in {"1", "true", "on", "yes"},
                 "alert_connection_changes": str(alert_connection_changes).strip().lower() in {"1", "true", "on", "yes"},
                 "alert_system_events": str(alert_system_events).strip().lower() in {"1", "true", "on", "yes"},
+                "alert_vibelab_events": str(alert_vibelab_events).strip().lower() in {"1", "true", "on", "yes"},
                 **_build_connection_metadata(connection_title, connection_description, connection_aliases, connection_tags),
             }
             store.set_secret(f"connections.discord.{ref}.webhook_url", clean_webhook)

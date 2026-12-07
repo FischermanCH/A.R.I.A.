@@ -9,8 +9,8 @@
 {% set config_ui_llm_roles_path = module_route_path('config_ui', '/config/llm/roles') %}
 {% set config_ui_web_llm_test_path = module_route_path('config_ui', '/config/llm/web/test') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-llm-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <p class="ui-page-purpose">{{ tr(request, 'config_llm.page_purpose', 'Hier ordnest du Aufgaben deinen Modellprofilen zu und verwaltest Provider, Modelle und Laufzeitgrenzen.') }}</p>
   {% with help_doc='pricing' %}{% include "_context_help.html" %}{% endwith %}
 

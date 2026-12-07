@@ -12,7 +12,7 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from aria.modules.configuration_foundations.config import UI_THEME_OPTIONS, discover_ui_background_files, normalize_ui_background, normalize_ui_theme
+from aria.modules.configuration_foundations.config import UI_THEME_OPTIONS, normalize_appearance, normalize_scifi_hue, normalize_scifi_vivid, normalize_scifi_warm, discover_ui_background_files, normalize_ui_background, normalize_ui_theme
 from aria.modules.platform_primitives.i18n import I18NStore
 from aria.modules.platform_primitives.display_time import normalize_display_timezone
 from aria.modules.integration_support.runtime_endpoint import cookie_should_be_secure
@@ -22,7 +22,7 @@ from aria.modules import module_route_path, module_template_name
 SettingsGetter = Callable[[], Any]
 RawConfigReader = Callable[[], dict[str, Any]]
 RawConfigWriter = Callable[[dict[str, Any]], None]
-RuntimeReloader = Callable[[], None]
+RuntimeReloader = Callable[..., None]
 ConfigPageContextBuilder = Callable[..., dict[str, Any]]
 ConfigRedirector = Callable[..., RedirectResponse]
 FriendlyRouteError = Callable[[str, Exception, str, str], str]
@@ -114,6 +114,9 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
             {"value": "pixel", "label_key": "config_appearance.theme_pixel", "fallback": "8-Bit Arcade"},
             {"value": "crt-amber", "label_key": "config_appearance.theme_crt_amber", "fallback": "Amber CRT"},
             {"value": "deep-space", "label_key": "config_appearance.theme_deep_space", "fallback": "Deep Space"},
+            {"value": "steampunk", "label_key": "config_appearance.theme_steampunk", "fallback": "Steampunk Lab"},
+            {"value": "fischerman", "label_key": "config_appearance.theme_fischerman", "fallback": "Fischerman Terminal"},
+            {"value": "scifi", "label_key": "config_appearance.theme_scifi", "fallback": "Warp Core"},
         ]
         background_rows = discover_ui_background_files(static_dir)
         appearance_preset_rows = [
@@ -164,7 +167,7 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
                 "theme": "nyan-cat",
                 "background": "8-bit-arcade",
                 "label_key": "config_appearance.preset_nyan_arcade",
-                "fallback": "Nyan Cat / 8-Bit Arcade",
+                "fallback": "Nyan Cat",
             },
             {
                 "value": "puke-unicorn-puke-unicorn",
@@ -193,6 +196,27 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
                 "background": "space-station",
                 "label_key": "config_appearance.preset_deep_space_station",
                 "fallback": "Deep Space / Space Station",
+            },
+            {
+                "value": "steampunk-grid-signal",
+                "theme": "steampunk",
+                "background": "grid-signal",
+                "label_key": "config_appearance.preset_steampunk_grid",
+                "fallback": "Steampunk Lab",
+            },
+            {
+                "value": "fischerman-grid-signal",
+                "theme": "fischerman",
+                "background": "grid-signal",
+                "label_key": "config_appearance.preset_fischerman_grid",
+                "fallback": "Fischerman Terminal",
+            },
+            {
+                "value": "scifi-grid-signal",
+                "theme": "scifi",
+                "background": "grid-signal",
+                "label_key": "config_appearance.preset_scifi_grid",
+                "fallback": "Warp Core",
             },
         ]
         background_values = {row["value"] for row in background_rows}
@@ -226,6 +250,10 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
                 "current_appearance_preset": current_appearance_preset,
                 "current_theme": current_theme,
                 "current_background": current_background,
+                "current_appearance": normalize_appearance(ui_cfg.get("appearance", getattr(settings.ui, "appearance", {}))),
+                "current_scifi_hue": normalize_scifi_hue(ui_cfg.get("scifi_hue", getattr(settings.ui, "scifi_hue", 210))),
+                "current_scifi_warm": normalize_scifi_warm(ui_cfg.get("scifi_warm") or getattr(settings.ui, "scifi_warm", "")),
+                "current_scifi_vivid": normalize_scifi_vivid(ui_cfg.get("scifi_vivid", getattr(settings.ui, "scifi_vivid", 0))),
             }
         )
         return deps.templates.TemplateResponse(
@@ -239,6 +267,11 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
         request: Request,
         theme: str = Form("matrix"),
         background: str = Form("grid"),
+        scifi_hue: str = Form(""),
+        scifi_warm: str = Form(""),
+        scifi_vivid: str = Form(""),
+        appearance_json: str = Form(""),
+        appearance_reset: str = Form(""),
         return_to: str = Form(""),
     ) -> RedirectResponse:
         try:
@@ -248,8 +281,21 @@ def register_config_persona_routes(app: FastAPI, deps: ConfigPersonaRouteDeps) -
                 raw["ui"] = {}
             raw["ui"]["theme"] = normalize_ui_theme(theme)
             raw["ui"]["background"] = normalize_ui_background(background, static_dir=deps.base_dir / "aria" / "static")
+            if scifi_hue.strip():
+                raw["ui"]["scifi_hue"] = normalize_scifi_hue(scifi_hue)
+            if scifi_warm.strip():
+                raw["ui"]["scifi_warm"] = normalize_scifi_warm(scifi_warm)
+            if scifi_vivid.strip():
+                raw["ui"]["scifi_vivid"] = normalize_scifi_vivid(scifi_vivid)
+            if appearance_reset.strip() == "1" and not appearance_json.strip():
+                raw["ui"]["appearance"] = {}
+            elif appearance_json.strip():
+                try:
+                    raw["ui"]["appearance"] = normalize_appearance(json.loads(appearance_json))
+                except ValueError:
+                    pass
             deps.write_raw_config(raw)
-            deps.reload_runtime()
+            deps.reload_runtime(ui_only=True)
             return deps.redirect_with_return_to(
                 f"{_config_ui_path('/config/appearance')}?saved=1",
                 request,

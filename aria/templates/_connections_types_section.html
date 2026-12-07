@@ -1,6 +1,7 @@
 {% from "_icons.html" import icon %}
 {% set config_ui_admin_mode_path = module_route_path('config_ui', '/config/admin-mode') %}
 {% set config_ui_mcp_path = module_route_path('config_ui', '/config/connections/mcp') %}
+{% set vibelab_coding_agent_path = module_route_path('vibelab', '/config/connections/coding-agent') %}
 <section class="floating-card connections-section">
   {% if request.state.can_access_advanced_config %}
   <h3>{{ tr(request, 'connections_overview.section_types_title', 'Verbindungstypen') }}</h3>
@@ -45,6 +46,15 @@
       <span class="submenu-copy">
         <span class="submenu-title">{{ tr(request, 'mcp_admin.nav_title', 'MCP') }}</span>
         <span class="submenu-desc">{{ tr(request, 'mcp_admin.nav_desc', 'Externe MCP-Tools über SSE oder HTTP konfigurieren.') }}</span>
+      </span>
+    </a>
+    {% endif %}
+    {% if vibelab_coding_agent_path %}
+    <a class="config-submenu-item" href="{{ vibelab_coding_agent_path }}?return_to={{ page_return_to | urlencode }}">
+      <span class="submenu-icon-wrap">{{ icon('llm', 'submenu-icon') }}</span>
+      <span class="submenu-copy">
+        <span class="submenu-title">{{ tr(request, 'vibelab.agents.title', 'Coding-Agent connections') }}</span>
+        <span class="submenu-desc">{{ tr(request, 'vibelab.agents.subtitle', 'Bind an installed coding agent to an existing SSH connection. Stage 1 performs only a read-only capability test.') }}</span>
       </span>
     </a>
     {% endif %}

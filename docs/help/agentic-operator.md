@@ -1,6 +1,6 @@
 # Agent und Hintergrund-Jobs
 
-Stand: 2026-07-09
+Stand: 2026-11-17
 
 ## Zielbild
 
@@ -32,15 +32,19 @@ In Chat-Details können `operator_trace`-Linien erscheinen. Sie fassen vorhanden
 - **runtime**: welche Runtime tatsächlich ausgeführt hat
 - **result**: was die Runtime geliefert hat
 - **summary**: Antwort- und Laufzeitabschluss
-- **job**: Status, Schritte, Token, Kosten und ein begrenztes Ergebnis
+- **learning**: nur Review-/Kontextlernen, keine automatischen Policy-Änderungen
+
+Je nach Anfrage erscheinen davon nur einzelne Phasen. Status, Schritte, Token und Kosten eines Hintergrund-Jobs siehst du im Job-Panel.
 
 Der Trace ist Beobachtung, nicht Freibrief. Er ersetzt keine Guardrails und führt keine Aktion allein aus.
 
 ## Aktionen und Guardrails
 
-Read-only Aktionen wie Healthchecks, Disk-Space-Checks, RSS-Lesen oder API-Statusabfragen können direkt laufen, wenn Policy und Guardrails sie erlauben.
+Lesende Aktionen wie Server-Checks per SSH (nur Admin, nur von der Policy freigegebene Befehle) sowie RSS-, Datei-, Mail-, Kalender- oder Notizen-Zugriffe laufen direkt, wenn Policy und Guardrails sie erlauben. HTTP-API-Aufrufe brauchen immer eine Bestätigung.
 
-Side-Effects wie Nachrichten senden, Webhooks auslösen, Dateien schreiben oder riskante Commands können blockiert werden oder eine Bestätigung brauchen.
+Alle verändernden Aktionen (zum Beispiel Nachrichten senden, Webhooks auslösen, Dateien schreiben, SSH-Befehle mit Wirkung, Notizen speichern, Memory speichern oder vergessen, ein Update starten) brauchen deine ausdrückliche Bestätigung; Policy und SSH-Guardrails können sie zusätzlich blockieren.
+
+Jeder Lauf hat ein Schritt-Budget. Im Job-Panel kannst du es erweitern («Weitere … Schritte») oder den Lauf mit «Jetzt abschliessen» beenden.
 
 ## Kontextquellen
 
@@ -60,6 +64,10 @@ verändernde oder nicht als read-only annotierte Werkzeuge laufen über die
 Bestätigung. Ein als vertrauenswürdig markierter Server darf Werkzeuge ohne
 Bestätigung ausführen; diese Einstellung ist deshalb eine bewusste
 Sicherheitsgrenze.
+
+## Lernen
+
+Gelernte Muster sind Planner-Kontext und Review-Material. Sie dürfen Guardrails nicht umgehen. Erfahrungen mit mehreren Zielen oder mit Side-Effects bleiben vorsichtig und müssen bewusst geprüft werden, bevor daraus ein ausführbares Rezept wird.
 
 ## Gute Tests nach einem Update
 

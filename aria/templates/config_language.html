@@ -5,8 +5,8 @@
 {% set config_ui_language_save_path = module_route_path('config_ui', '/config/language/save') %}
 {% set config_ui_language_file_save_path = module_route_path('config_ui', '/config/language/file/save') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-language-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <p class="ui-page-purpose">{{ tr(request, 'config_language.page_purpose', 'Hier wählst du die Standardsprache der Oberfläche und bearbeitest bei Bedarf die Übersetzungsdateien.') }}</p>
   {% call ui_settings_section(tr(request, 'config_language.settings_title', 'Oberflächensprache'), tr(request, 'config_language.settings_desc', 'Legt die Standardsprache für neue Sitzungen fest.'), 'language-settings', default_language) %}
     <form method="post" action="{{ config_ui_language_save_path }}" class="editor-form">

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import shlex
 from typing import Any
 
 
@@ -31,6 +32,100 @@ class GuardrailDecision:
     reason: str = ""
     profile_ref: str = ""
     kind: str = ""
+
+
+STANDARD_GUARDRAIL_CATALOG: dict[str, dict[str, Any]] = {
+    "coding_agents_vibelab_only": {
+        "version": 1,
+        "scope": "ssh",
+        "title": "Coding-Agents nur im Vibe:Lab",
+        "title_en": "Coding agents only in Vibe:Lab",
+    },
+}
+
+
+def _standard_guardrail_state(settings: Any, rule_id: str) -> tuple[bool, set[str]]:
+    security = getattr(settings, "security", None)
+    states = getattr(security, "standard_guardrails", {}) or {}
+    state = states.get(rule_id) if isinstance(states, dict) else None
+    # Missing state is the migration path for existing installations: built-in
+    # safety rules are enabled unless an administrator deliberately disables one.
+    if state is None:
+        return True, set()
+    if isinstance(state, dict):
+        enabled = bool(state.get("enabled", True))
+        source = state.get("connection_exceptions", ())
+    else:
+        enabled = bool(getattr(state, "enabled", True))
+        source = getattr(state, "connection_exceptions", ())
+    exceptions = {str(value or "").strip() for value in source or () if str(value or "").strip()}
+    return enabled, exceptions
+
+
+def _shell_executable_tokens(command: str) -> set[str]:
+    """Return executable-looking tokens for deterministic security matching.
+
+    This is protocol/security validation, not natural-language routing. Shell
+    wrappers remain visible after tokenisation, including env, xargs, nohup and
+    quoted ``sh -c``/``bash -lc`` payloads.
+    """
+
+    text = str(command or "").strip()
+    if not text:
+        return set()
+    try:
+        tokens = shlex.split(text, posix=True)
+    except ValueError:
+        tokens = text.split()
+    rows: set[str] = set()
+    pending = list(tokens)
+    while pending:
+        token = str(pending.pop(0) or "").strip().strip(";&|()")
+        if not token or ("=" in token and not token.startswith("/")):
+            continue
+        rows.add(token.rsplit("/", 1)[-1].lower())
+        # A quoted shell payload arrives as one token. Parse it once more so
+        # an agent binary cannot hide behind ``bash -lc``.
+        if any(char.isspace() for char in token):
+            try:
+                pending.extend(shlex.split(token, posix=True))
+            except ValueError:
+                pending.extend(token.split())
+    return rows
+
+
+def evaluate_standard_ssh_guardrails(
+    *, settings: Any, connection_ref: str, command: str,
+    configured_agent_binaries: tuple[str, ...] = (),
+    controlled_vibelab: bool = False,
+) -> GuardrailDecision:
+    """Evaluate built-in SSH rules before profiles or confirmations.
+
+    An active built-in deny is final. Confirmation callers must not convert it
+    into a pending action. The controlled Vibe:Lab transport is the sole code
+    path allowed to start coding-agent processes.
+    """
+
+    rule_id = "coding_agents_vibelab_only"
+    if controlled_vibelab:
+        return GuardrailDecision(True, profile_ref=rule_id, kind="ssh_command")
+    enabled, exceptions = _standard_guardrail_state(settings, rule_id)
+    if not enabled or str(connection_ref or "").strip() in exceptions:
+        return GuardrailDecision(True, profile_ref=rule_id, kind="ssh_command")
+    binaries = {"codex", "claude"}
+    binaries.update(
+        str(value or "").strip().rsplit("/", 1)[-1].lower()
+        for value in configured_agent_binaries
+        if str(value or "").strip()
+    )
+    if _shell_executable_tokens(command) & binaries:
+        return GuardrailDecision(
+            False,
+            reason="standard_guardrail_coding_agents_vibelab_only",
+            profile_ref=rule_id,
+            kind="ssh_command",
+        )
+    return GuardrailDecision(True, profile_ref=rule_id, kind="ssh_command")
 
 
 def normalize_guardrail_kind(kind: str) -> str:

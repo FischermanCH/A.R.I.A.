@@ -116,6 +116,7 @@ def build_connection_reader_helpers(deps: ConnectionReaderHelperDeps) -> Connect
                     "alert_recipe_errors": bool(value.get("alert_skill_errors", False)),
                     "alert_connection_changes": bool(value.get("alert_connection_changes", False)),
                     "alert_system_events": bool(value.get("alert_system_events", False)),
+                    "alert_vibelab_events": bool(value.get("alert_vibelab_events", False)),
                     "webhook_url": webhook,
                     "webhook_present": bool(webhook),
                     **_read_connection_metadata(value),

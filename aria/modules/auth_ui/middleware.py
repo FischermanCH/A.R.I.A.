@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from aria.modules import module_public_path_prefix, module_route_path
+from aria.modules.configuration_foundations.config import appearance_render
 
 
 SettingsGetter = Callable[[], Any]
@@ -37,6 +38,22 @@ BackgroundAssetResolver = Callable[[str], str]
 RoleAccessCheck = Callable[[str], bool]
 PathAccessCheck = Callable[[str], bool]
 AuthSessionEncoder = Callable[[str, str, str], str]
+
+
+def _scifi_style(hue: object, warm: object, vivid: object = 0) -> str:
+    """Warp Core colours as inline custom properties; values are re-checked here so only a number and #rrggbb can ever reach the page."""
+    try:
+        hue_value = int(hue) % 360
+    except (TypeError, ValueError):
+        hue_value = 210
+    warm_value = str(warm or "").strip().lower()
+    if not (len(warm_value) == 7 and warm_value[0] == "#" and all(ch in "0123456789abcdef" for ch in warm_value[1:])):
+        warm_value = "#ff9a3c"
+    try:
+        level = max(0, min(100, int(vivid)))
+    except (TypeError, ValueError):
+        level = 0
+    return f"--sf-h:{hue_value};--sf-warm:{warm_value};--sf-sat:{round(59 + level * 0.41, 1)}%;--sf-lum:{round(78.5 - level * 0.285, 1)}%;"
 
 
 @dataclass(frozen=True)
@@ -109,12 +126,12 @@ def _auth_ui_query(route_path: str, **params: str) -> str:
 
 def _is_public_static_path(path: str) -> bool:
     clean = str(path or "").strip()
-    if not clean.startswith("/static/"):
-        return False
-    resolved = module_public_path_prefix("navigation_shell", clean)
-    if resolved is None:
-        raise RuntimeError(f"navigation_shell public static prefix is not registered: {clean}")
-    return True
+    if clean.startswith("/static/"):
+        resolved = module_public_path_prefix("navigation_shell", clean)
+        if resolved is None:
+            raise RuntimeError(f"navigation_shell public static prefix is not registered: {clean}")
+        return True
+    return module_route_path("navigation_shell", clean) == clean
 
 
 def register_auth_middleware(app: FastAPI, deps: AuthMiddlewareDeps) -> None:
@@ -181,6 +198,11 @@ def register_auth_middleware(app: FastAPI, deps: AuthMiddlewareDeps) -> None:
         request.state.debug_mode = bool(settings.ui.debug_mode)
         request.state.ui_theme = deps.normalize_ui_theme(getattr(settings.ui, "theme", "matrix"))
         request.state.ui_background = deps.normalize_ui_background(getattr(settings.ui, "background", "grid"))
+        _appearance = appearance_render(getattr(settings.ui, "appearance", {}), request.state.ui_theme)
+        request.state.ui_appearance_custom = bool(_appearance["custom"])
+        request.state.ui_appearance_body_style = _appearance["body_style"]
+        request.state.ui_appearance_html_style = _appearance["html_style"]
+        request.state.ui_scifi_style = _scifi_style(getattr(settings.ui, "scifi_hue", 210), getattr(settings.ui, "scifi_warm", ""), getattr(settings.ui, "scifi_vivid", 0))
         request.state.ui_background_asset_url = deps.resolve_ui_background_asset_url(request.state.ui_background)
         request.state.can_access_settings = bool(auth) and deps.can_access_settings(request.state.auth_role)
         request.state.can_access_users = bool(auth) and deps.can_access_users(request.state.auth_role)
@@ -203,6 +225,7 @@ def register_auth_middleware(app: FastAPI, deps: AuthMiddlewareDeps) -> None:
             or path.startswith("/recipes/")
             or path.startswith("/stats/")
             or path.startswith("/activities/")
+            or path.startswith("/vibelab")
             or path.startswith("/config/")
             or path == "/config"
         )
@@ -240,20 +263,12 @@ def register_auth_middleware(app: FastAPI, deps: AuthMiddlewareDeps) -> None:
                 )
             return RedirectResponse(url=login_url, status_code=303)
 
-        if not is_public_or_api and path == "/config" and auth:
-            if not request.state.can_access_settings:
-                if expects_json:
-                    return JSONResponse(
-                        status_code=403,
-                        content={
-                            "code": "no_settings",
-                            "detail": deps.translate(request, "auth.no_settings", "No permission for settings."),
-                        },
-                    )
-                return RedirectResponse(url=_chat_surface_query("/", error="no_settings"), status_code=303)
-
         if not is_public_or_api and path.startswith("/config/") and auth:
-            if not request.state.can_access_settings:
+            user_settings_paths = {
+                "/config/persona", "/config/appearance", "/config/appearance/save",
+                "/config/language", "/config/language/save",
+            }
+            if not request.state.can_access_settings and path not in user_settings_paths:
                 if expects_json:
                     return JSONResponse(
                         status_code=403,

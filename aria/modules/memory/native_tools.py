@@ -206,7 +206,7 @@ def native_tool_contributions(runtime_owner: Any) -> tuple[NativeToolBinding, ..
                 user_id=context.user_id,
                 facts_collection=collection_for_user("facts_collection_for_user", context.user_id),
                 preferences_collection=collection_for_user("preferences_collection_for_user", context.user_id),
-                request_id="",
+                request_id=context.request_id,
             )
         except Exception as exc:
             result = {

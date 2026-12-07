@@ -79,6 +79,9 @@ class NativeToolResult:
 
 NativeToolHandler = Callable[[NativeToolContext, Mapping[str, Any]], Awaitable[NativeToolResult]]
 NativeToolConfirmationPreview = Callable[[NativeToolContext, Mapping[str, Any]], Awaitable[str]]
+NativeToolPreflight = Callable[
+    [NativeToolContext, Mapping[str, Any]], Awaitable[NativeToolResult | None]
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +89,10 @@ class NativeToolBinding:
     contract: NativeToolContract
     handler: NativeToolHandler
     confirmation_preview: NativeToolConfirmationPreview | None = None
+    # A preflight may fail closed before the confirmation boundary, but it
+    # must never execute the tool action. This lets authoritative policies
+    # prevent an inapplicable confirmation card from being created.
+    preflight: NativeToolPreflight | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,6 +1,6 @@
 # Chat, Queue und Bestätigungen
 
-Stand: 2026-10-25
+Stand: 2026-11-17
 
 ## Zweck
 
@@ -18,13 +18,27 @@ Du kannst wartende Prompts:
 
 Die Warteschlange bleibt bei einem Reload erhalten. Läuft dabei gerade eine Antwort, wird sie im Chat als Hintergrund-Auftrag weitergeführt; sobald dieser fertig ist, setzt ARIA die Warteschlange automatisch fort. In Vibe:Lab läuft der aktive Lauf ebenfalls weiter und die erhaltene Warteschlange startet danach automatisch.
 
+## Eingabefeld und Menü
+
+Neben dem Eingabefeld öffnet **⋯** («Weitere Aktionen») die Schnellaktionen und **Chat exportieren**. Mit Enter sendest du, mit Umschalt+Enter beginnst du eine neue Zeile. Liest du weiter oben im Verlauf, springt der Pfeil nach unten zur neuesten Nachricht zurück. In der Chat-Liste stehen angeheftete Chats oben, danach sind die Chats nach **Heute**, **Letzte 7 Tage** und **Älter** gruppiert.
+
 ## Chats verwalten
 
 Der Titel im Kopf öffnet den Chat-Umschalter. Dort kannst du einen leeren neuen Chat beginnen, frühere Chats durchsuchen und wieder öffnen sowie Chats umbenennen, anheften, archivieren oder nach Bestätigung löschen. **Alle Chats** zeigt aktive und archivierte Unterhaltungen in einer eigenen Übersicht.
 
+Auf **Alle Chats** ordnest du Chats in **Ordnern**, auch verschachtelt (bis zu sechs Ebenen): **+ Neuer Ordner** legt einen an, und jeder Ordner hat ein ⋯-Menü zum Anlegen von Unterordnern, Umbenennen, Verschieben und Löschen sowie **Neuer Chat in diesem Ordner**. **Auswahl löschen** entfernt mehrere markierte Chats; ARIA fragt vorher nach.
+
 Ein neuer Chat beginnt immer ohne den Kontext anderer Chats. Der bisherige Verlauf wird beim Update verlustfrei als **Bisheriger Verlauf** übernommen; die ursprüngliche JSON-Datei bleibt als Sicherung erhalten. Archivierte Chats werden standardmässig nach 90 Tagen gelöscht. Administratoren können die Frist unter **Einstellungen → Betrieb** ändern.
 
-Über das Menü **⋯** an einem eigenen Prompt kannst du genau diese Runde, alle Runden ab dort oder den Prompt zum Bearbeiten und erneuten Senden wählen. Eine Löschung bleibt zehn Sekunden rückgängig machbar. Beim anschliessenden Commit entfernt ARIA nur Memory-Einträge, deren gespeicherte Herkunft exakt auf die gelöschten Turn-IDs verweist; Textähnlichkeit ist niemals Löschgrundlage.
+## Teile eines Chats löschen
+
+Du musst nicht den ganzen Chat löschen. Über das Menü **⋯** an einem eigenen Prompt (**Rundenaktionen**) kannst du:
+
+- **Runde löschen**: entfernt diesen Prompt und ARIAs Antwort darauf.
+- **Ab hier löschen**: entfernt diese Runde und alle folgenden.
+- **Bearbeiten & neu senden**: lädt den Prompt zum Ändern ins Eingabefeld und sendet ihn erneut.
+
+Vor dem Löschen fragt ARIA nach und nennt, wie viele Nachrichten und wie viele damit verknüpfte Memory-Einträge betroffen sind. **Rückgängig** steht danach zehn Sekunden lang zur Verfügung; erst danach wird endgültig gelöscht und werden die verknüpften Memory-Einträge vergessen. Dabei entfernt ARIA nur Einträge, deren gespeicherte Herkunft genau auf die gelöschten Runden verweist; Textähnlichkeit ist niemals Löschgrundlage. Hintergrund-Aufträge, die in dieser Runde schon gestartet wurden, laufen weiter und werden nicht still abgebrochen. Dasselbe Menü gibt es in den LLM-Fenstern von Vibe:Lab, die denselben Chat zeigen.
 
 ## Laufende Anfrage abbrechen
 
@@ -63,6 +77,8 @@ ARIA kopiert den Export zuerst in die Zwischenablage. Wenn der Browser das block
 ## Mobile und iOS
 
 Der Chat nutzt eine feste mobile Arbeitsfläche mit eigener Scroll-Historie. Auf iPhone/iPad bleiben Composer, Queue und Toolbox erreichbar. Lange Prompts und Bestätigungsbuttons dürfen umbrechen, damit sie auf schmalen Viewports nicht abgeschnitten werden.
+
+Auf dem iPhone läuft der Chat bis an die Bildschirmkanten; Antworten stehen als schlichter Text ohne Kartenrahmen, wie in Vibe:Lab. Wird eine Frage als Hintergrund-Auftrag beantwortet, steht die vollständige Antwort direkt im Chatfenster und nicht nur eine Kurzfassung mit «Job ansehen →».
 
 ## Gute Tests nach einem Update
 

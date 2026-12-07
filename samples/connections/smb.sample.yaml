@@ -6,7 +6,7 @@ connections:
     smb-main:
       title: "Team Share"
       description: "SMB connection example"
-      host: "10.0.0.30"
+      host: "192.0.2.30"
       port: 445
       share: "documents"
       user: "backup"

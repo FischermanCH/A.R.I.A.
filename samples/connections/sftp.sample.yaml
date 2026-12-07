@@ -6,7 +6,7 @@ connections:
     sftp-main:
       title: "SFTP Server"
       description: "SFTP connection example"
-      host: "10.0.0.20"
+      host: "192.0.2.20"
       port: 22
       user: "backup"
       password: ""

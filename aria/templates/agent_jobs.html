@@ -203,6 +203,7 @@
             <dt>{{ tr(request, 'agent_jobs.job_id', 'Auftrags-ID') }}</dt><dd><code data-agent-job-code>{{ job.job_id }}</code></dd>
             <dt>{{ tr(request, 'agent_jobs.created', 'Erstellt') }}</dt><dd>{{ job.created_at_technical }}</dd>
             <dt>{{ tr(request, 'agent_jobs.updated', 'Aktualisiert') }}</dt><dd>{{ job.updated_at_technical }}</dd>
+            {% if job.technical_reason %}<dt>{{ tr(request, 'agent_jobs.technical_details', 'Technische Details') }}</dt><dd><code>{{ job.technical_reason }}</code></dd>{% endif %}
           </dl>
         </details>
       </div>

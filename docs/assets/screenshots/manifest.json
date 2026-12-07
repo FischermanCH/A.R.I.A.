@@ -6,7 +6,7 @@
       "theme": "matrix",
       "view": "chat-tool-table",
       "path": "docs/assets/screenshots/de/matrix-chat-tool-table.webp",
-      "bytes": 45840,
+      "bytes": 36924,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -15,7 +15,7 @@
       "theme": "matrix",
       "view": "chat-job-completion",
       "path": "docs/assets/screenshots/de/matrix-chat-job-completion.webp",
-      "bytes": 43282,
+      "bytes": 39618,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -24,7 +24,7 @@
       "theme": "matrix",
       "view": "chat-confirmation",
       "path": "docs/assets/screenshots/de/matrix-chat-confirmation.webp",
-      "bytes": 45884,
+      "bytes": 39952,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -33,7 +33,7 @@
       "theme": "matrix",
       "view": "statistics",
       "path": "docs/assets/screenshots/de/matrix-statistics.webp",
-      "bytes": 79974,
+      "bytes": 55814,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -42,7 +42,7 @@
       "theme": "matrix",
       "view": "connections",
       "path": "docs/assets/screenshots/de/matrix-connections.webp",
-      "bytes": 61454,
+      "bytes": 57692,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -51,7 +51,7 @@
       "theme": "matrix",
       "view": "rss-categories",
       "path": "docs/assets/screenshots/de/matrix-rss-categories.webp",
-      "bytes": 64922,
+      "bytes": 68026,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -60,7 +60,7 @@
       "theme": "matrix",
       "view": "activity-journal",
       "path": "docs/assets/screenshots/de/matrix-activity-journal.webp",
-      "bytes": 53894,
+      "bytes": 46278,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -69,7 +69,7 @@
       "theme": "matrix",
       "view": "agent-jobs",
       "path": "docs/assets/screenshots/de/matrix-agent-jobs.webp",
-      "bytes": 59392,
+      "bytes": 47822,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -78,7 +78,7 @@
       "theme": "matrix",
       "view": "personal-model",
       "path": "docs/assets/screenshots/de/matrix-personal-model.webp",
-      "bytes": 71192,
+      "bytes": 76824,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -87,7 +87,7 @@
       "theme": "matrix",
       "view": "memory-browser",
       "path": "docs/assets/screenshots/de/matrix-memory-browser.webp",
-      "bytes": 33886,
+      "bytes": 34492,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -96,7 +96,7 @@
       "theme": "paper",
       "view": "chat-tool-table",
       "path": "docs/assets/screenshots/de/paper-chat-tool-table.webp",
-      "bytes": 45352,
+      "bytes": 36108,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -105,7 +105,7 @@
       "theme": "paper",
       "view": "chat-job-completion",
       "path": "docs/assets/screenshots/de/paper-chat-job-completion.webp",
-      "bytes": 43028,
+      "bytes": 38486,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -114,7 +114,7 @@
       "theme": "paper",
       "view": "chat-confirmation",
       "path": "docs/assets/screenshots/de/paper-chat-confirmation.webp",
-      "bytes": 46012,
+      "bytes": 39124,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -123,7 +123,7 @@
       "theme": "paper",
       "view": "statistics",
       "path": "docs/assets/screenshots/de/paper-statistics.webp",
-      "bytes": 77398,
+      "bytes": 52972,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -132,7 +132,7 @@
       "theme": "paper",
       "view": "connections",
       "path": "docs/assets/screenshots/de/paper-connections.webp",
-      "bytes": 62364,
+      "bytes": 59958,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -141,7 +141,7 @@
       "theme": "paper",
       "view": "rss-categories",
       "path": "docs/assets/screenshots/de/paper-rss-categories.webp",
-      "bytes": 63892,
+      "bytes": 66564,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -150,7 +150,7 @@
       "theme": "paper",
       "view": "activity-journal",
       "path": "docs/assets/screenshots/de/paper-activity-journal.webp",
-      "bytes": 55110,
+      "bytes": 45650,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -159,7 +159,7 @@
       "theme": "paper",
       "view": "agent-jobs",
       "path": "docs/assets/screenshots/de/paper-agent-jobs.webp",
-      "bytes": 59350,
+      "bytes": 47188,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -168,7 +168,7 @@
       "theme": "paper",
       "view": "personal-model",
       "path": "docs/assets/screenshots/de/paper-personal-model.webp",
-      "bytes": 72822,
+      "bytes": 77116,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -177,7 +177,7 @@
       "theme": "paper",
       "view": "memory-browser",
       "path": "docs/assets/screenshots/de/paper-memory-browser.webp",
-      "bytes": 33970,
+      "bytes": 33302,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -186,7 +186,7 @@
       "theme": "matrix",
       "view": "chat-tool-table",
       "path": "docs/assets/screenshots/en/matrix-chat-tool-table.webp",
-      "bytes": 45486,
+      "bytes": 36354,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -195,7 +195,7 @@
       "theme": "matrix",
       "view": "chat-job-completion",
       "path": "docs/assets/screenshots/en/matrix-chat-job-completion.webp",
-      "bytes": 42674,
+      "bytes": 37818,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -204,7 +204,7 @@
       "theme": "matrix",
       "view": "chat-confirmation",
       "path": "docs/assets/screenshots/en/matrix-chat-confirmation.webp",
-      "bytes": 45556,
+      "bytes": 38766,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -213,7 +213,7 @@
       "theme": "matrix",
       "view": "statistics",
       "path": "docs/assets/screenshots/en/matrix-statistics.webp",
-      "bytes": 77724,
+      "bytes": 59712,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -222,7 +222,7 @@
       "theme": "matrix",
       "view": "connections",
       "path": "docs/assets/screenshots/en/matrix-connections.webp",
-      "bytes": 59326,
+      "bytes": 56714,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -231,7 +231,7 @@
       "theme": "matrix",
       "view": "rss-categories",
       "path": "docs/assets/screenshots/en/matrix-rss-categories.webp",
-      "bytes": 62616,
+      "bytes": 65202,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -240,7 +240,7 @@
       "theme": "matrix",
       "view": "activity-journal",
       "path": "docs/assets/screenshots/en/matrix-activity-journal.webp",
-      "bytes": 52256,
+      "bytes": 46704,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -249,7 +249,7 @@
       "theme": "matrix",
       "view": "agent-jobs",
       "path": "docs/assets/screenshots/en/matrix-agent-jobs.webp",
-      "bytes": 55648,
+      "bytes": 44462,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -258,7 +258,7 @@
       "theme": "matrix",
       "view": "personal-model",
       "path": "docs/assets/screenshots/en/matrix-personal-model.webp",
-      "bytes": 65252,
+      "bytes": 75756,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -267,7 +267,7 @@
       "theme": "matrix",
       "view": "memory-browser",
       "path": "docs/assets/screenshots/en/matrix-memory-browser.webp",
-      "bytes": 32740,
+      "bytes": 34598,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -276,7 +276,7 @@
       "theme": "paper",
       "view": "chat-tool-table",
       "path": "docs/assets/screenshots/en/paper-chat-tool-table.webp",
-      "bytes": 45332,
+      "bytes": 35586,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -285,7 +285,7 @@
       "theme": "paper",
       "view": "chat-job-completion",
       "path": "docs/assets/screenshots/en/paper-chat-job-completion.webp",
-      "bytes": 42432,
+      "bytes": 36944,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -294,7 +294,7 @@
       "theme": "paper",
       "view": "chat-confirmation",
       "path": "docs/assets/screenshots/en/paper-chat-confirmation.webp",
-      "bytes": 45810,
+      "bytes": 38184,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -303,7 +303,7 @@
       "theme": "paper",
       "view": "statistics",
       "path": "docs/assets/screenshots/en/paper-statistics.webp",
-      "bytes": 75524,
+      "bytes": 56372,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -312,7 +312,7 @@
       "theme": "paper",
       "view": "connections",
       "path": "docs/assets/screenshots/en/paper-connections.webp",
-      "bytes": 60942,
+      "bytes": 59044,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -321,7 +321,7 @@
       "theme": "paper",
       "view": "rss-categories",
       "path": "docs/assets/screenshots/en/paper-rss-categories.webp",
-      "bytes": 61390,
+      "bytes": 63634,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -330,7 +330,7 @@
       "theme": "paper",
       "view": "activity-journal",
       "path": "docs/assets/screenshots/en/paper-activity-journal.webp",
-      "bytes": 53112,
+      "bytes": 46298,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -339,7 +339,7 @@
       "theme": "paper",
       "view": "agent-jobs",
       "path": "docs/assets/screenshots/en/paper-agent-jobs.webp",
-      "bytes": 56894,
+      "bytes": 44210,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -348,7 +348,7 @@
       "theme": "paper",
       "view": "personal-model",
       "path": "docs/assets/screenshots/en/paper-personal-model.webp",
-      "bytes": 67216,
+      "bytes": 76520,
       "viewport": "1280x800",
       "source": "aria-demo"
     },
@@ -357,7 +357,7 @@
       "theme": "paper",
       "view": "memory-browser",
       "path": "docs/assets/screenshots/en/paper-memory-browser.webp",
-      "bytes": 32120,
+      "bytes": 32916,
       "viewport": "1280x800",
       "source": "aria-demo"
     }

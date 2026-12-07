@@ -147,6 +147,7 @@ async def _execute_chat_flow(
     route_state: ChatPreparedState,
     deps: ChatExecutionDeps,
     chat_history: list[dict[str, Any]] | None = None,
+    job_delivery_context: dict[str, object] | None = None,
 ) -> ChatResponseState:
     web_start = time.perf_counter()
     response_state = ChatResponseState()
@@ -229,6 +230,7 @@ async def _execute_chat_flow(
             recent_history=chat_history,
             auth_role=route_state.auth_role,
             confirmation_token=native_confirmation_token,
+            job_delivery_context=job_delivery_context,
         )
         response_state.request_id = str(result.request_id or "")
         response_state.agent_job_id = str(result.agent_job_id or "")
@@ -397,6 +399,7 @@ async def execute_chat_flow(
     route_state: ChatPreparedState,
     deps: ChatExecutionDeps,
     chat_history: list[dict[str, Any]] | None = None,
+    job_delivery_context: dict[str, object] | None = None,
 ) -> ChatResponseState:
     usage_meter = getattr(deps.pipeline, "usage_meter", None)
     scope_factory = getattr(usage_meter, "scope", None)
@@ -410,6 +413,7 @@ async def execute_chat_flow(
             route_state=route_state,
             deps=deps,
             chat_history=chat_history,
+            job_delivery_context=job_delivery_context,
         )
     with scope_factory(
         request_id=str(uuid4()),
@@ -425,4 +429,5 @@ async def execute_chat_flow(
             route_state=route_state,
             deps=deps,
             chat_history=chat_history,
+            job_delivery_context=job_delivery_context,
         )

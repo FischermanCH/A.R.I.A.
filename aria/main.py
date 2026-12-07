@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 import logging
 import secrets
+import time
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from functools import partial
@@ -17,6 +19,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from aria.channels import api_token
 from aria.channels.api import register_api_routes
 import aria.modules.auth_ui.session as auth_session_helpers
 from aria.modules.auth_ui.middleware import AuthMiddlewareDeps, register_auth_middleware
@@ -30,6 +33,7 @@ from aria.modules.static_help_docs.routes import DocsSurfaceRouteDeps, register_
 from aria.modules.inbound_event_storage.routes import InboundEventRouteDeps, register_inbound_event_routes
 from aria.modules.config_ui.main_helpers import MainConfigHelperDeps, build_main_config_helpers
 from aria.modules.navigation_shell.request_helpers import MainRequestHelperDeps, build_main_request_helpers
+from aria.modules.navigation_shell.webapp import register_navigation_shell_public_routes
 from aria.modules.runtime_bootstrap.support_helpers import MainRuntimeSupportDeps, build_main_runtime_support_helpers
 from aria.modules.runtime_bootstrap.memory_helpers import MemoryRuntimeHelperDeps, build_memory_runtime_helpers
 import aria.modules.runtime_bootstrap.manager as runtime_manager
@@ -54,8 +58,19 @@ from aria.modules.navigation_shell.ui_helpers import (
     render_markdown_doc as _render_markdown_doc,
     replace_agent_name as _replace_agent_name,
 )
+
+
+class VersionedStaticFiles(StaticFiles):
+    """Cache immutable, release-versioned static assets in the browser."""
+
+    async def get_response(self, path: str, scope: dict[str, Any]) -> Response:
+        response = await super().get_response(path, scope)
+        query = scope.get("query_string", b"")
+        if response.status_code == 200 and any(part.startswith(b"v=") and len(part) > 2 for part in query.split(b"&")):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 from aria.modules.memory_admin_ui.routes import register_memories_routes
-from aria.modules.navigation_shell.navigation import admin_nav_groups, canonical_parent_href, canonical_parent_section, config_hub_groups, context_nav_context, context_nav_items, nav_section_items, settings_nav_groups
+from aria.modules.navigation_shell.navigation import admin_nav_groups, canonical_parent_href, canonical_parent_section, config_hub_groups, context_nav_context, context_nav_items, nav_section_items, page_header_context, settings_nav_groups
 from aria.modules.notes.routes import NotesRouteDeps, register_notes_routes
 from aria.modules.native_toolcall_selftest.routes import NativeToolcallRouteDeps, register_native_toolcall_selftest_routes
 from aria.modules.native_agent.trace_store import NativeTraceStore
@@ -63,8 +78,16 @@ from aria.modules.native_agent.pending_store import NativePendingStore
 from aria.modules.native_agent.pipeline_bridge import warm_native_agent_local_state
 from aria.modules.recipes_ui.routes import register_recipe_routes
 from aria.modules.stats_ui.routes import _refresh_pricing_snapshot
-from aria.modules import module_catalog_entries, module_route_path, module_route_prefix_path, module_static_asset_path
+from aria.modules import module_catalog_entries, module_route_path, module_route_prefix_path, module_shell_slots, module_static_asset_path
 from aria.modules.stats_ui.routes import register_stats_routes
+from aria.modules.vibelab.dev_history import QdrantDevHistory
+from aria.modules.ssh_runtime.vibelab_workspace import SSHRemoteWorkspaceAdapter
+from aria.modules.vibelab.routes import VibeLabRouteDeps, register_vibelab_routes, send_vibelab_event_alert
+from aria.modules.chat_surface.actions import build_chat_quick_actions
+from aria.modules.vibelab.service import VibeLabService
+from aria.modules.vibelab.store import VibeLabStore
+from aria.modules.vibelab.agent_runtime import AgentSessionService, ClaudeAgentAdapter, CodexAgentAdapter
+from aria.modules.ssh_runtime.vibelab_agents import SSHStructuredAgentTransport
 from aria.modules.auth_policy.access_policy import (
     can_access_advanced_config,
     can_access_settings,
@@ -96,6 +119,7 @@ from aria.modules.config_backup.backup import build_config_backup_payload
 from aria.modules.config_backup.backup import summarize_config_backup_payload
 from aria.modules.inbound_event_storage.store import InboundEventStore
 from aria.modules.notes.index import NotesIndex
+from aria.modules.notes.links import note_editor_path as _note_editor_path
 from aria.modules.notes.store import NotesStore
 from aria.modules.recipe_store.manifests import (
     _load_stored_recipe_manifests,
@@ -118,9 +142,16 @@ from aria.modules.release_update.helper_client import fetch_update_helper_status
 from aria.modules.release_update.helper_client import helper_status_visual
 from aria.modules.release_update.helper_client import resolve_update_helper_config
 from aria.modules.release_update.helper_client import trigger_update_helper_run
+from aria.modules.release_update.update_check import GITHUB_TOKEN_SECRET, run_update_check
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _save_note_for_modules(owner: str, *, title: str, body: str, folder: str = "", tags: list[str] | None = None) -> dict[str, str]:
+    """Neutral notes port for modules (Vibe:Lab saves a finished run through it; no module imports another module's store)."""
+    note = NotesStore(BASE_DIR / "data" / "notes").save_note(owner, title=title, body=body, folder=folder, tags=list(tags or []))
+    return {"note_id": note.note_id, "title": note.title, "folder": note.folder, "link": _note_editor_path(note.note_id)}
 CHAT_HISTORY_DIR = BASE_DIR / "data" / "chat_history"
 CAPABILITY_CONTEXT_PATH = BASE_DIR / "data" / "runtime" / "capability_context.json"
 _RAW_CONFIG_CACHE: dict[str, Any] = {
@@ -448,20 +479,27 @@ def _build_app() -> FastAPI:
     prompt_loader = _DynamicProxy(runtime_manager_instance.get_prompt_loader)
     usage_meter = _DynamicProxy(runtime_manager_instance.get_usage_meter)
     pipeline = _DynamicProxy(runtime_manager_instance.get_pipeline)
-    chat_history_store = FileChatHistoryStore(CHAT_HISTORY_DIR, max_messages=80)
+    _chat_lang = str(getattr(runtime_manager_instance.get_settings().ui, "language", "en") or "en")
+    chat_history_store = FileChatHistoryStore(
+        CHAT_HISTORY_DIR, max_messages=80,
+        migrated_title=I18N.t(_chat_lang, "chat.migrated_history", "Bisheriger Verlauf"),
+        new_chat_title=I18N.t(_chat_lang, "chat.new_chat", "Neuer Chat"),
+    )
+    vibelab_store = VibeLabStore(BASE_DIR / "data" / "modules" / "vibelab" / "vibelab.sqlite3")
 
     async def _append_agent_job_notice(user_id: str, **payload: Any) -> bool:
         job_id = str(payload.get("job_id") or "")
         # The detached exchange is persisted by the web route just after the
         # pipeline returns. A very fast background completion must follow it,
         # rather than racing ahead of it or being overwritten.
-        for _ in range(40):
-            if any(
-                str(row.get("agent_job_id") or "") == job_id
-                for row in chat_history_store.load_history(user_id)
-            ):
-                break
-            await asyncio.sleep(0.05)
+        if not str(payload.get("source_surface") or "").strip():
+            for _ in range(40):
+                if any(
+                    str(row.get("agent_job_id") or "") == job_id
+                    for row in chat_history_store.load_history(user_id)
+                ):
+                    break
+                await asyncio.sleep(0.05)
         chat_history_store.append_assistant_notice(user_id, **payload)
         return chat_history_store.has_notice(
             user_id,
@@ -481,14 +519,18 @@ def _build_app() -> FastAPI:
     def _get_runtime_pipeline() -> Pipeline:
         return runtime_manager_instance.get_pipeline()
 
-    def _reload_runtime() -> None:
+    def _reload_runtime(*, ui_only: bool = False) -> None:
         global AUTH_SESSION_MAX_AGE_SECONDS
+        if ui_only:      # alpha1170: appearance changes only need the new settings, not a rebuilt pipeline (that made saving slow)
+            runtime_manager_instance.reload_settings_only()
+            return
         try:
             previous_pipeline = runtime_manager_instance.get_pipeline()
             previous_mcp = getattr(previous_pipeline, "_native_mcp_client", None)
             new_settings = runtime_manager_instance.reload_runtime()
             reloaded_pipeline = runtime_manager_instance.get_pipeline()
             reloaded_pipeline._native_agent_secure_store_getter = _get_secure_store
+            reloaded_pipeline._runtime_reload_callback = _reload_runtime
             _wire_agent_job_notifier(reloaded_pipeline)
             reloaded_mcp = getattr(reloaded_pipeline, "_native_mcp_client", None)
             inherit_cache = getattr(reloaded_mcp, "inherit_discovery_cache", None)
@@ -507,6 +549,8 @@ def _build_app() -> FastAPI:
             lang = str(getattr(runtime_manager_instance.get_settings().ui, "language", "en") or "en")
             template = I18N.t(lang, "app.runtime_reload_failed", "Runtime reload failed: {error}")
             raise ValueError(template.format(error=exc)) from exc
+
+    runtime_manager_instance.get_pipeline()._runtime_reload_callback = _reload_runtime
 
     _main_request_helpers = build_main_request_helpers(
         MainRequestHelperDeps(
@@ -738,6 +782,8 @@ def _build_app() -> FastAPI:
     mcp_warmup_task: asyncio.Task[None] | None = None
     recipe_warmup_task: asyncio.Task[None] | None = None
     data_hygiene_task: asyncio.Task[None] | None = None
+    release_update_task: asyncio.Task[None] | None = None
+    vibelab_agent_sessions: AgentSessionService | None = None
 
     async def _run_data_hygiene(source: str) -> dict[str, int]:
         current_settings = _get_runtime_settings()
@@ -770,6 +816,8 @@ def _build_app() -> FastAPI:
         counts["pending"] = int(await asyncio.to_thread(pending.prune_expired))
         ledger = getattr(pipeline, "_native_confirmation_ledger", None) or action_confirmation_ledger
         counts["confirmations"] = int(await asyncio.to_thread(ledger.prune_expired))
+        chat_days = int(getattr(current_settings.agentic_loop, "chat_archive_retention_days", 90) or 90)
+        counts["archived_chats"] = int(await asyncio.to_thread(chat_history_store.cleanup_archived, retention_days=chat_days))
         evidence = getattr(pipeline, "web_evidence_store", None)
         if evidence is not None:
             evidence_stats = await evidence.prune_expired()
@@ -795,9 +843,41 @@ def _build_app() -> FastAPI:
                 LOGGER.warning("Data hygiene periodic sweep failed: %s", exc)
                 await asyncio.sleep(60)
 
+    def _github_update_token() -> str:
+        store = _get_secure_store()
+        return str(store.get_secret(GITHUB_TOKEN_SECRET, default="") or "") if store else ""
+
+    def _release_check_interval() -> int:
+        cfg = getattr(_get_runtime_settings(), "release_update", None)
+        return min(
+            6 * 60 * 60,
+            max(60 * 60, int(getattr(cfg, "check_interval_seconds", 6 * 60 * 60) or 6 * 60 * 60)),
+        )
+
+    def _run_release_update_check(current_label: str, *, manual: bool = False) -> dict[str, Any]:
+        return run_update_check(
+            BASE_DIR,
+            current_label=current_label,
+            interval_seconds=_release_check_interval(),
+            manual=manual,
+            token_getter=_github_update_token,
+        )
+
+    async def _run_release_update_scheduler() -> None:
+        while True:
+            try:
+                current_label = str(_read_release_meta(BASE_DIR).get("label", "") or "")
+                await asyncio.to_thread(_run_release_update_check, current_label)
+                await asyncio.sleep(_release_check_interval())
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                LOGGER.warning("Release update background check failed: %s", exc)
+                await asyncio.sleep(60 * 60)
+
     @asynccontextmanager
     async def _lifespan(_app: FastAPI):  # noqa: ANN202
-        nonlocal inventory_reindex_task, mcp_warmup_task, recipe_warmup_task, startup_maintenance_task, data_hygiene_task
+        nonlocal inventory_reindex_task, mcp_warmup_task, recipe_warmup_task, startup_maintenance_task, data_hygiene_task, release_update_task
         try:
             interrupted_agent_jobs = pipeline.sweep_stale_agent_jobs()
         except Exception as exc:
@@ -812,6 +892,13 @@ def _build_app() -> FastAPI:
             pipeline,
             confirmation_ledger=action_confirmation_ledger,
         )
+        if vibelab_agent_sessions is not None:
+            interrupted_vibelab_sessions = vibelab_agent_sessions.sweep_orphaned()
+            if interrupted_vibelab_sessions:
+                LOGGER.warning(
+                    "Marked %s stale Vibe:Lab agent sessions interrupted after worker restart",
+                    interrupted_vibelab_sessions,
+                )
         mcp_warmup_task = _schedule_mcp_startup_warmup(pipeline, settings)
         recipe_warmup_task = _schedule_recipe_startup_warmup(pipeline)
         # Persistent recipe storage can have slow metadata latency.  Warm it
@@ -820,21 +907,9 @@ def _build_app() -> FastAPI:
         # interval, never for a full directory scan.
         async def _run_startup_maintenance() -> None:
             try:
-                await _run_data_hygiene("startup")
-                pricing_snapshot = await _refresh_pricing_snapshot(
-                    settings,
-                    BASE_DIR,
-                    force_litellm_refresh=False,
-                )
-                pricing_cache = dict(pricing_snapshot.get("litellm_cache", {}) or {})
-                LOGGER.info(
-                    "Pricing cache status source=%s refreshed=%s used_cache=%s cache=%s errors=%s",
-                    pricing_snapshot.get("default_source_name", ""),
-                    pricing_cache.get("refreshed", False),
-                    pricing_cache.get("used_cache", False),
-                    pricing_cache.get("cache_file", ""),
-                    " | ".join(str(error) for error in pricing_snapshot.get("errors", []) or []),
-                )
+                # Publish the startup snapshot first.  Data-hygiene and pricing
+                # maintenance can take seconds on an upgraded installation and
+                # must not leave /stats with synthetic "missing" checks meanwhile.
                 startup_diagnostics = await build_runtime_diagnostics_with_retry(
                     BASE_DIR,
                     settings,
@@ -849,6 +924,21 @@ def _build_app() -> FastAPI:
                     "Startup diagnostics status=%s :: %s",
                     startup_diagnostics.get("status", "warn"),
                     " | ".join(diag_lines),
+                )
+                await _run_data_hygiene("startup")
+                pricing_snapshot = await _refresh_pricing_snapshot(
+                    settings,
+                    BASE_DIR,
+                    force_litellm_refresh=False,
+                )
+                pricing_cache = dict(pricing_snapshot.get("litellm_cache", {}) or {})
+                LOGGER.info(
+                    "Pricing cache status source=%s refreshed=%s used_cache=%s cache=%s errors=%s",
+                    pricing_snapshot.get("default_source_name", ""),
+                    pricing_cache.get("refreshed", False),
+                    pricing_cache.get("used_cache", False),
+                    pricing_cache.get("cache_file", ""),
+                    " | ".join(str(error) for error in pricing_snapshot.get("errors", []) or []),
                 )
                 routing_refresh = await ensure_connection_routing_index_ready(
                     settings,
@@ -875,6 +965,15 @@ def _build_app() -> FastAPI:
                 )
                 memory_ops = 0
                 if pipeline.memory_skill:
+                    lifecycle_factory = getattr(pipeline.memory_skill, "document_lifecycle_service", None)
+                    if callable(lifecycle_factory):
+                        lifecycle_backfill = await lifecycle_factory().backfill_manifest()
+                        LOGGER.info(
+                            "Document lifecycle manifest backfill registered=%s skipped=%s error=%s",
+                            lifecycle_backfill.get("registered", 0),
+                            lifecycle_backfill.get("skipped_count", 0),
+                            lifecycle_backfill.get("error", ""),
+                        )
                     doc_meta_stats = await pipeline.memory_skill.rebuild_document_meta_catalogs_for_known_users()
                     removed_empty = await pipeline.memory_skill.cleanup_empty_collections_global()
                     memory_ops = (
@@ -938,6 +1037,7 @@ def _build_app() -> FastAPI:
         startup_maintenance_task = asyncio.create_task(_run_startup_maintenance())
         inventory_reindex_task = asyncio.create_task(_run_inventory_reindex_scheduler())
         data_hygiene_task = asyncio.create_task(_run_data_hygiene_scheduler())
+        release_update_task = asyncio.create_task(_run_release_update_scheduler())
         try:
             yield
         finally:
@@ -958,13 +1058,18 @@ def _build_app() -> FastAPI:
                 data_hygiene_task.cancel()
                 with suppress(asyncio.CancelledError):
                     await data_hygiene_task
+            if release_update_task and not release_update_task.done():
+                release_update_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await release_update_task
             if startup_maintenance_task and not startup_maintenance_task.done():
                 startup_maintenance_task.cancel()
                 with suppress(asyncio.CancelledError):
                     await startup_maintenance_task
 
     app = FastAPI(title=prompt_loader.get_persona_name(default=settings.ui.title or "ARIA"), lifespan=_lifespan)
-    app.mount("/static", StaticFiles(directory=str(BASE_DIR / "aria" / "static")), name="static")
+    app.mount("/static", VersionedStaticFiles(directory=str(BASE_DIR / "aria" / "static")), name="static")
+    register_navigation_shell_public_routes(app, BASE_DIR)
     inbound_event_store = InboundEventStore(BASE_DIR / "data" / "runtime" / "inbound_events.sqlite3")
     pipeline._inbound_event_store = inbound_event_store
     action_confirmation_ledger = ActionConfirmationLedger(
@@ -1020,7 +1125,14 @@ def _build_app() -> FastAPI:
             headers={"Cache-Control": "no-cache"},
         )
     if settings.channels.api.enabled:
-        register_api_routes(app, pipeline=pipeline, auth_token=settings.channels.api.auth_token)
+        try:
+            api_token.ensure_token(_get_secure_store(), settings.channels.api.auth_token)      # alpha1172: a fresh install is never open
+        except Exception:
+            LOGGER.exception("API token could not be created")
+        register_api_routes(
+            app, pipeline=pipeline, auth_token=settings.channels.api.auth_token,
+            get_store=lambda: _get_secure_store(), require_token=True,
+        )
     register_inbound_event_routes(
         app,
         InboundEventRouteDeps(
@@ -1081,11 +1193,13 @@ def _build_app() -> FastAPI:
     TEMPLATES.env.globals["required_module_route_path"] = _required_module_route_path
     TEMPLATES.env.globals["module_route_prefix_path"] = _module_route_prefix_path
     TEMPLATES.env.globals["module_static_asset_url"] = _module_static_asset_url
+    TEMPLATES.env.globals["module_shell_slots"] = module_shell_slots
     TEMPLATES.env.globals["lang_flag"] = _lang_flag
     TEMPLATES.env.globals["lang_label"] = _lang_label
     TEMPLATES.env.globals["nav_section_items"] = nav_section_items
     TEMPLATES.env.globals["context_nav_items"] = context_nav_items
     TEMPLATES.env.globals["context_nav_context"] = context_nav_context
+    TEMPLATES.env.globals["page_header_context"] = page_header_context
     TEMPLATES.env.globals["canonical_parent_section"] = canonical_parent_section
     TEMPLATES.env.globals["canonical_parent_href"] = canonical_parent_href
     TEMPLATES.env.globals["admin_nav_groups"] = admin_nav_groups
@@ -1176,13 +1290,17 @@ def _build_app() -> FastAPI:
             load_stored_recipe_manifests=_load_stored_recipe_manifests,
             sanitize_role=_sanitize_role,
             build_client_recipe_progress_hints=_build_client_recipe_progress_hints,
-            load_chat_history=lambda username: chat_history_store.load_history(username),
+            load_chat_history=lambda username: chat_history_store.load_history(username, include_turn_ids=True),
             reconcile_agent_job_notices=lambda username: pipeline.reconcile_agent_job_notices(username),
+            list_agent_jobs=lambda username: pipeline.list_agent_jobs(username, limit=100),
             current_memory_day=_current_memory_day,
             cookie_should_be_secure=cookie_should_be_secure,
             request_cookie_value=_request_cookie_value,
             set_response_cookie=_set_response_cookie,
             session_cookie=SESSION_COOKIE,
+            chat_store=chat_history_store,
+            preview_turn_memories=lambda username, turn_ids: pipeline.memory_skill.memories_with_turn_provenance(username, turn_ids),
+            forget_turn_memories=lambda username, turn_ids: pipeline.memory_skill.forget_memories_by_turn_provenance(username, turn_ids),
         ),
     )
 
@@ -1219,6 +1337,7 @@ def _build_app() -> FastAPI:
             update_finished_after_session=_update_finished_after_session,
             read_release_meta=lambda base_dir: globals()["_read_release_meta"](base_dir),
             get_update_status=lambda current_label: globals()["_get_update_status"](current_label, ttl_seconds=0),
+            manual_update_check=lambda current_label: _run_release_update_check(current_label, manual=True),
             resolve_update_helper_config=lambda *, secure_store=None: resolve_update_helper_config(secure_store=secure_store),
             fetch_update_helper_status=lambda helper_config: fetch_update_helper_status(helper_config),
             trigger_update_helper_run=lambda helper_config: trigger_update_helper_run(helper_config),
@@ -1292,6 +1411,92 @@ def _build_app() -> FastAPI:
         read_raw_config=_read_raw_config,
         write_raw_config=_write_raw_config,
         reload_runtime=_reload_runtime,
+    )
+
+    async def _write_vibelab_journal(entry: dict[str, Any]) -> None:
+        from aria.modules.activity_journal.runtime import activity_journal_store_for
+        from aria.modules.activity_journal.service import build_turn_entry
+
+        projected = build_turn_entry(
+            user_id=str(entry.get("user_id") or ""),
+            turn_id=str(entry.get("id") or ""),
+            started_at=float(entry.get("started_at") or time.time()),
+            finished_at=float(entry.get("finished_at") or time.time()),
+            goal=str(entry.get("goal") or ""),
+            used_tool_names=tuple(str(name) for name in dict(entry.get("tools") or {})),
+            outcome_status=str(entry.get("outcome_status") or "ok"),
+            outcome_phrase=str(entry.get("outcome_phrase") or ""),
+            connection_kinds=tuple(str(value) for value in entry.get("connection_kinds", ())),
+            connection_refs=tuple(str(value) for value in entry.get("connection_refs", ())),
+        )
+        if projected is not None:
+            await asyncio.to_thread(activity_journal_store_for(_get_runtime_pipeline()).write, projected)
+
+    vibelab_remote = SSHRemoteWorkspaceAdapter(_get_runtime_settings)
+    vibelab_service = VibeLabService(
+        store=vibelab_store,
+        remote=vibelab_remote,
+        dev_history=QdrantDevHistory(
+            _DynamicProxy(lambda: getattr(_get_runtime_pipeline().memory_skill, "qdrant"))
+        ),
+        journal_write=_write_vibelab_journal,
+        chat_history_unlink=chat_history_store.unlink_project,
+        max_upload_bytes=int(
+            getattr(getattr(_get_runtime_settings(), "vibelab", None), "max_upload_bytes", 10 * 1024 * 1024)
+        ),
+    )
+    # Neutral injection: SSH owns execution and guardrail evaluation; Vibe:Lab
+    # remains the authoritative store for configured coding-agent binaries.
+    _get_runtime_pipeline()._ssh_runtime.standard_guardrail_binaries = lambda: tuple(
+        str(row.get("binary_path") or "") for row in vibelab_store.list_coding_agents()
+    )
+    def _notify_vibelab_event(**event: Any) -> int:
+        class _AlertDeps:
+            get_settings = staticmethod(_get_runtime_settings)
+
+        return send_vibelab_event_alert(_AlertDeps(), **event)
+
+    vibelab_agent_sessions = AgentSessionService(
+        store=vibelab_store,
+        pending_store=NativePendingStore(
+            BASE_DIR / "data" / "runtime" / "native_pending_actions.sqlite3",
+            ttl_seconds=15 * 60,
+        ),
+        ledger=action_confirmation_ledger,
+        dev_history=vibelab_service.dev_history,
+        event_notifier=_notify_vibelab_event,
+        adapter_factory=lambda agent_type, agent: (
+            ClaudeAgentAdapter(SSHStructuredAgentTransport(vibelab_remote, agent))
+            if agent_type == "claude"
+            else CodexAgentAdapter(SSHStructuredAgentTransport(vibelab_remote, agent))
+        ),
+        workspace=vibelab_remote,
+        worktree_retention_days=int(
+            getattr(getattr(_get_runtime_settings(), "vibelab", None), "worktree_retention_days", 7)
+        ),
+    )
+    register_vibelab_routes(
+        app,
+        VibeLabRouteDeps(
+            templates=TEMPLATES,
+            store=vibelab_store,
+            service=vibelab_service,
+            get_pipeline=_get_runtime_pipeline,
+            get_settings=_get_runtime_settings,
+            read_raw_config=_read_raw_config,
+            get_username_from_request=_get_username_from_request,
+            load_chat_history=chat_history_store.load_history,
+            append_chat_history=chat_history_store.append_exchange,
+            render_assistant_html=lambda text: str(_render_assistant_message_html(text)),
+            supports_vision=lambda model: bool(
+                getattr(importlib.import_module("litellm"), "supports_vision", lambda *_: False)(model)
+            ),
+            agent_sessions=vibelab_agent_sessions,
+            get_auth_session=_get_auth_session_from_request,
+            get_user_record=lambda username: (lambda manager: manager.store.get_user(username) if manager else {"active": True, "role": "admin"})(_get_auth_manager()),
+            build_chat_quick_actions=build_chat_quick_actions,
+            save_note=_save_note_for_modules,
+        ),
     )
 
     register_notes_routes(
@@ -1436,11 +1641,22 @@ def _build_app() -> FastAPI:
             connection_pending_max_age_seconds=CONNECTION_PENDING_MAX_AGE_SECONDS,
             forget_signing_secret=FORGET_SIGNING_SECRET,
             pending_signing_secret=PENDING_ACTION_SIGNING_SECRET,
+            active_chat_id=lambda username: str(chat_history_store._active_chat_id(username) or ""),
         ),
     )
 
     @app.exception_handler(ValueError)
     async def handle_config_error(request: Request, exc: ValueError) -> Response:
+        # Starlette's ExceptionMiddleware resolves registered handlers inside
+        # BaseHTTPMiddleware.call_next().  Route middleware therefore receives
+        # the generated 500 response, not the original exception.  Log here,
+        # at the boundary that still owns the traceback, so Vibe:Lab render
+        # failures can never disappear behind the generic ValueError page.
+        if request.url.path == "/vibelab" or request.url.path.startswith("/vibelab/"):
+            LOGGER.exception(
+                "Unhandled Vibe:Lab request error on %s", request.url.path,
+                exc_info=exc,
+            )
         return _exception_response(request, detail=str(exc), status_code=500)
 
     @app.exception_handler(Exception)

@@ -1,0 +1,28 @@
+{% from "_icons.html" import icon %}
+<div class="chat-actions-menu vibelab-actions-menu">
+  <button type="button" class="ui-secondary-action" data-vibelab-composer-menu="{{ pane.pane_type }}" aria-haspopup="menu" aria-expanded="false" aria-label="{{ menu_label|default(tr(request, 'vibelab.workspace.more_actions', 'More actions')) }}" title="{{ menu_label|default(tr(request, 'vibelab.workspace.more_actions', 'More actions')) }}">⋯</button>
+  <div class="chat-actions-panel" role="menu" hidden>
+    {% if pane.pane_type == 'agent' and pane.coding_agent and pane.coding_agent.ref %}<div class="vibelab-model-controls" data-vibelab-model-controls data-models-url="/vibelab/agents/{{ pane.coding_agent.ref|urlencode }}/models"><span data-vibelab-model-status>{{ tr(request, 'vibelab.models.loading', 'Loading models …') }}</span><label>{{ tr(request, 'vibelab.agents.model', 'Model') }}<select data-vibelab-model-select disabled></select></label><label>{{ tr(request, 'vibelab.agents.effort', 'Reasoning effort') }}<select data-vibelab-effort-select disabled></select></label><button type="button" class="ui-secondary-action" data-vibelab-model-retry hidden>{{ tr(request, 'common.retry', 'Try again') }}</button><a class="vibelab-inline-link" data-nav-reachability-link href="/config/connections/coding-agent">{{ tr(request, 'vibelab.agent_manage_inline', 'Add / manage coding agents') }}</a></div><hr>{% endif %}
+    {% if pane.pane_type != 'terminal' %}<button role="menuitem" type="button" data-vibelab-menu-action="new">{{ icon('plus', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.workspace.new_run_fresh', 'New run (fresh context)') if pane.pane_type == 'agent' else tr(request, 'chat.quick_action_new_chat', 'New chat') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="upload">{{ icon('upload', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.workspace.upload_menu', 'Upload file (image, document)') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="note">{{ icon('notes', 'ui-action-icon') }}<span>{% if pane.pane_type == 'agent' %}{{ tr(request, 'vibelab.agent.save_run_note', 'Save run as note') }}{% else %}{{ tr(request, 'chat.quick_action_save_note', 'Save chat as note') }}{% endif %}</span></button>
+    <a role="menuitem" href="/notes">{{ icon('arrow_right', 'ui-action-icon') }}<span>{{ tr(request, 'chat.quick_action_open_notes', 'Open notes') }}</span></a>
+    <button role="menuitem" type="button" data-vibelab-menu-action="export">{{ icon('download', 'ui-action-icon') }}<span>{{ tr(request, 'chat.export_chat', 'Export chat') }}</span></button>
+    <hr>{% endif %}
+    <button role="menuitem" type="button" data-vibelab-menu-action="drawer">{{ icon('files', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.upload.title', 'Exchange files') }} · {{ tr(request, 'vibelab.history.title', 'Development history') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="archive">{{ icon('logs', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.archive.title', 'Run archive') }} ({{ archived_runs|length }})</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="notifications">{{ icon('logs', 'ui-action-icon') }}<span data-vibelab-state-label="notifications">{{ tr(request, 'vibelab.menu.notifications_off', 'Notifications: off') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="sound">{{ icon('llm', 'ui-action-icon') }}<span data-vibelab-state-label="sound">{{ tr(request, 'vibelab.menu.sound_off', 'Sound: off') }}</span></button>
+    {% if pane.pane_type == 'agent' %}
+    <a role="menuitem" href="/vibelab/projects/{{ pane.bound_project.project_id }}">{{ icon('security', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.menu.autonomy', 'Autonomy: {level}')|replace('{level}', pane.agent_autonomy or pane.bound_project.autonomy) }}</span></a>
+    <button role="menuitem" type="button" data-vibelab-menu-action="details" hidden>{{ icon('logs', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.agent.technical_details', 'Technical details') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="diff" hidden>{{ icon('files', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.agent.show_diff', 'Show diff') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-menu-action="cancel" hidden>{{ icon('error', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.agent.interrupt', 'Cancel') }}</span></button>
+    {% endif %}
+    {% if pane.pane_type == 'terminal' %}
+    <button role="menuitem" type="button" data-vibelab-terminal-action="clear">{{ icon('delete', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.terminal.clear', 'Clear') }}</span></button>
+    <button role="menuitem" type="button" data-vibelab-terminal-action="reconnect">{{ icon('refresh', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.terminal.reconnect', 'Reconnect') }}</span></button>
+    <button role="menuitem" type="button" class="ui-danger-action" data-vibelab-terminal-action="end">{{ icon('error', 'ui-action-icon') }}<span>{{ tr(request, 'vibelab.terminal.end', 'End session') }}</span></button>
+    {% endif %}
+  </div>
+</div>

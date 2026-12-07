@@ -3,7 +3,7 @@
 {% set memory_admin_fullscreen_path = module_route_path('memory_admin_ui', '/memories') %}
 {% set memory_browser_delete_point_path = module_route_path('memory_admin_ui', '/memories/browser/delete-point') %}
 {% set memory_browser_delete_document_path = module_route_path('memory_admin_ui', '/memories/browser/delete-document') %}
-{% set navigation_shell_logo_path = module_static_asset_url('navigation_shell', 'logo-aria-v01.png') %}
+{% set navigation_shell_logo_path = module_static_asset_url('navigation_shell', 'aria-logo.svg') %}
 {% set memory_browser_initial_semantic = false %}
 <section class="memory-drilldown-browser" data-memory-browser>
   <header class="memory-drilldown-head">
@@ -11,7 +11,6 @@
     <a class="memory-browser-fullscreen-brand brand brand-home" href="{{ chat_surface_home_path }}" aria-label="{{ tr(request, 'nav.home', 'Startseite') }}">
       <span class="brand-mark" aria-hidden="true">
         <img src="{{ navigation_shell_logo_path }}?v={{ (request.state.release_meta.label if request and request.state else 'dev')|urlencode }}" alt="" class="brand-logo">
-        <span class="brand-logo-rotate"></span>
       </span>
       <span class="brand-text">
         <span class="brand-title-row"><strong>A.R.I.A.</strong></span>

@@ -1,0 +1,36 @@
+{% from "_icons.html" import icon %}
+{% set shared_nav_context = context_nav_context(request) if context_nav_context is defined else {} %}
+{% set is_help_header = selected_help_doc_id is defined %}
+{% if is_help_header %}
+  {% set shared_heading = tr(request, 'base.nav_product_info', 'Produkt-Info') if selected_help_doc_id == 'product_info' else (tr(request, 'base.nav_licenses', 'Lizenzen') if selected_help_doc_id == 'licenses' else (tr(request, 'base.nav_updates', 'Updates') if selected_help_doc_id == 'updates' else tr(request, 'help.title', 'Hilfe'))) %}
+  {% set shared_purpose = tr(request, 'product_info.purpose', 'Lerne Aufbau, Funktionen und Betrieb von ARIA kennen.') if selected_help_doc_id == 'product_info' else (tr(request, 'licenses.purpose', 'Hier findest du die Lizenz von A.R.I.A. und die Herkunft zentraler Drittanbieter-Komponenten.') if selected_help_doc_id == 'licenses' else (tr(request, 'updates.purpose', 'Version prüfen und ARIA kontrolliert aktualisieren.') if selected_help_doc_id == 'updates' else (tr(request, 'help.qdrant_purpose', 'Hier findest du die technische Einordnung von Qdrant in A.R.I.A.') if selected_help_doc_id == 'qdrant' else tr(request, 'help.purpose', 'Wähle ein Thema und öffne die passende Anleitung für deine aktuelle Aufgabe.')))) %}
+  {% set shared_icon = 'help' %}
+  {% set help_nav_id = 'help.product_info' if selected_help_doc_id == 'product_info' else ('help.licenses' if selected_help_doc_id == 'licenses' else ('settings.updates' if selected_help_doc_id == 'updates' else ('help.qdrant' if selected_help_doc_id == 'qdrant' else 'help.overview'))) %}
+{% elif config_page_heading is defined %}
+  {% if shared_nav_context.get('active_group') %}{% set shared_heading = tr(request, shared_nav_context['active_group']['title_key'], shared_nav_context['active_group']['title_fallback']) %}{% else %}{% set shared_heading = config_page_heading %}{% endif %}{% set shared_purpose = page_header_purpose|default(config_page_purpose|default('')) %}{% set shared_icon = 'settings' %}
+{% elif connections_page_heading is defined %}
+  {% set shared_heading = connections_page_heading %}{% set shared_icon = 'connections' %}
+{% elif recipes_page_heading is defined %}
+  {% set shared_heading = recipes_page_heading %}{% set shared_icon = 'skills' %}
+{% else %}
+  {% set shared_heading = page_header_title|default(title|default('')) %}
+  {% set shared_purpose = page_header_purpose|default('') %}
+  {% set shared_icon = page_header_icon|default('') %}
+{% endif %}
+<header class="floating-card aria-page-header{% if is_help_header %} page-head help-page-head{% endif %}" data-aria-page-header{% if is_help_header %} data-ui-section-header="help" data-ui-canonical-nav-id="{{ help_nav_id }}"{% endif %}>
+  <div class="aria-page-header__copy">
+    <div class="aria-page-header__title">{% if shared_icon %}<span>{{ icon(shared_icon, 'page-title-icon') }}</span>{% endif %}{% if is_help_header or page_header_level|default(2) == 1 %}<h1>{{ shared_heading }}</h1>{% else %}<h2>{{ shared_heading }}</h2>{% endif %}</div>
+    {% if shared_purpose %}<p class="ui-page-purpose">{{ shared_purpose }}</p>{% endif %}
+  </div>
+  {% if page_header_action_href is defined and page_header_action_href %}<a class="button-like ui-primary-action" href="{{ page_header_action_href }}">{{ page_header_action_label }}</a>{% endif %}
+  {% if page_header_actions_html is defined and page_header_actions_html %}<div class="aria-page-header__actions">{{ page_header_actions_html|safe }}</div>{% endif %}
+  {% if shared_purpose or page_header_info is defined %}<details class="aria-page-info" data-aria-info-id="{{ page_header_info_id|default(request.url.path) }}"><summary aria-label="Information">ⓘ</summary><div class="aria-page-info__panel">{{ page_header_info|default(shared_purpose) }}</div></details>{% endif %}
+</header>
+{% if shared_nav_context.get('section') == 'settings' and shared_nav_context.get('active_group') and shared_nav_context['active_group']['items'] and shared_nav_context['active_group'].get('show_cards') %}<section class="config-submenu settings-group-card-list" data-settings-group-cards="{{ shared_nav_context['active_group']['id'] }}" aria-label="{{ tr(request, shared_nav_context['active_group']['title_key'], shared_nav_context['active_group']['title_fallback']) }}">{% for item in shared_nav_context['active_group']['items'] %}<a class="config-submenu-item{% if item.active %} is-active{% endif %}" href="{{ item.href }}"><span class="submenu-icon-wrap">{{ icon(item.icon, 'submenu-icon') }}</span><span class="submenu-copy"><span class="submenu-title">{{ tr(request,item.title_key,item.title_fallback) }}</span><span class="submenu-desc">{{ tr(request,item.desc_key,item.desc_fallback) }}</span></span></a>{% endfor %}</section>{% endif %}
+{% if is_help_header %}{% set nav_section_id = 'help' %}{% set current_nav_id = help_nav_id %}{% include "_section_tab_bar.html" %}{% endif %}
+{% if error_message is defined and error_message %}<div class="alert err">{{ error_message }}</div>{% endif %}
+{% if saved is defined and saved %}<div class="alert ok">{{ tr(request, 'config.saved', 'Konfiguration gespeichert.') }}</div>{% endif %}
+{% if info_message is defined and info_message %}<div class="alert ok">{{ info_message }}</div>{% endif %}
+{% if recipes_readonly is defined and recipes_readonly %}<div class="alert note">{{ tr(request, 'recipes.readonly_mode', 'User mode is active. Recipes can be viewed here, but changes are disabled.') }}</div>{% endif %}
+{% if custom_errors is defined and custom_errors %}<p class="error-text">{{ tr(request, 'recipes.load_errors', 'Einige Rezept-Dateien konnten nicht geladen werden:') }}</p><ul class="hint-text">{% for err in custom_errors %}<li>{{ err }}</li>{% endfor %}</ul>{% endif %}
+{% if show_overview_checks is defined and show_overview_checks %}<div class="memory-health-grid">{% for check in overview_checks %}{% if check.href %}<a class="memory-health-card memory-health-card-link" href="{{ check.href }}">{% else %}<article class="memory-health-card">{% endif %}<div class="memory-health-head"><span class="health-lamp status-{{ check.status }}"></span><h3>{{ check.title }}</h3></div><p>{{ check.summary }}</p><small>{{ check.meta }}</small>{% if check.href %}</a>{% else %}</article>{% endif %}{% endfor %}</div>{% endif %}

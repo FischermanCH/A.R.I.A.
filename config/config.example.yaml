@@ -139,8 +139,8 @@ prompts:
 
 channels:
   api:
-    enabled: true
-    auth_token: ""
+    enabled: false   # off by default; set true to use /v1/chat/completions (a token is created automatically)
+    auth_token: ""   # empty = ARIA creates its own token (Settings -> Security -> API access); a value here wins
 
 connections:
   ssh: {}

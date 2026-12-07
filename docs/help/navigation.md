@@ -1,6 +1,6 @@
 # Navigation, Menüs und Erweiterte Ansicht
 
-Stand: 2026-07-09
+Stand: 2026-11-17
 
 ## Zweck
 
@@ -19,11 +19,12 @@ Detailfunktionen liegen als Karten oder Inhalte auf der Seite, nicht als wechsel
 
 ## Account-Menü
 
-Das Account-Menü ist der Einstieg in die großen Bereiche:
+Das Account-Menü ist der Einstieg in die grossen Bereiche:
 
 - Chat
 - Memory
 - Notizen
+- Vibe:Lab (Coding-Agents, Terminal und LLM-Fenster, siehe eigene Hilfe)
 - Einstellungen
 - Statistiken
 - Updates, wenn relevant
@@ -55,14 +56,25 @@ Wichtig:
 
 Viele technische Details erscheinen erst bei aktiver Erweiterter Ansicht.
 
+## Darstellung und Themes
+
+Unter **Einstellungen → Persönlichkeit → Aussehen & Theme** wählst du Theme-Set, Palette und Hintergrundstil. Die Theme-Sets «Steampunk Labor» und «Fischerman-Terminal» zeigen ein Bildrahmen-Bild mit lebendigen Instrumenten: Lampen, Zeiger, Röhren und beim Fischerman-Terminal auch Uhren und ein Oszilloskop folgen dem Zustand von ARIA (Ruhe, Lauf, wartet auf dich). Bei «Bewegung reduzieren» im System stehen die Effekte still.
+
+«Warp Core» kommt ohne Bildrahmen aus und lässt der App fast die ganze Fläche: durchscheinendes Glas, ein kreisendes Licht am aktiven Fenster und unten eine Statusleiste mit Ring. Arbeitet ARIA, dreht der Ring schnell und wird orange; wartet etwas auf dich, pulsiert er. Am Desktop zeigt eine schmale Leiste rechts das Kontingent. Jede Seite ist ein Fenster mit zwei kleinen abgeschrägten Ecken (oben links, unten rechts) und einem feinen Lichtrand. Als Arbeit zählen auch Aufträge, die im Hintergrund des Chats laufen (die Anzeige folgt dem Takt der Auftragsabfrage, bis zu 10 Sekunden). Zwei kleine orange Striche im Rahmen (oben links und unten rechts) gehören zum Fenster. Solange ARIA arbeitet, wird der Rand orange und atmet leise, ein Lichtstrahl läuft unter der Kopfzeile entlang und die Striche am linken Rand laufen nach oben. Der Hintergrund bleibt ruhig. Das Theme gilt für Desktop, iPad und iPhone (auf dem iPhone mit demselben feinen Rand und dem atmenden Rand bei Arbeit, nur mit kleinerer Statusleiste und ohne Randleisten).
+
+Bei «Warp Core» stellst du unter **Aussehen & Theme** Hauptfarbe und Markierungsfarbe ein: ein Farbton-Regler mit Schnellwahl und ein Regler **Intensität** von ruhig bis kräftig (so sind auch sehr satte Farben wie `#00ff00` möglich). «Zurück zu gespeicherten Farben» setzt auf den zuletzt gespeicherten Stand zurück, nicht auf die Werkseinstellung. Für die älteren Themes legst du dort ausserdem eine **eigene Darstellung** (fünf Farben) über die Vorlage; die Vorschau ändert sich sofort, gespeichert wird erst mit «Speichern».
+
+Der Rahmen gilt pro Gerät und erscheint, wenn der Bildschirm gross genug ist: am Desktop in grossen Fenstern, auf dem iPad quer und hoch, auf dem iPhone im Hochformat, wenn ARIA als App vom Home-Bildschirm läuft (nicht im Browser-Tab und nicht quer). Sonst bleibt der Bildschirm ohne Rahmen. Beim Fischerman-Terminal wählst du «Mit Labor» oder «Gross» (Labor nur am Rand); auf dem Tablet erscheint der Rahmen immer ganz, ohne Labor. Fehlt ein Rahmen, zeigt die Zeile **Anzeige-Prüfung** auf der Seite, was die Entscheidung auf diesem Gerät gesehen hat.
+
 ## Admin
 
-`/config/admin` ist die Admin-Übersicht. Admin ist in echte Gruppen aufgeteilt:
+Mit eingeschalteter Erweiterten Ansicht ist `/config` zugleich die Admin-Übersicht. Admin ist in echte Gruppen aufgeteilt:
 
 - **Systemkonfiguration**
-- **Rezepte**
+- **Daten & Verbindungen**
 - **Memory**
 - **Betrieb**
+- **Rezepte & Lernen**
 
 Jede Gruppe hat eine eigene Seite. Ein Klick auf eine Admin-Gruppe wechselt sichtbar den Inhalt, statt nur auf einen Anker innerhalb einer langen Seite zu springen.
 

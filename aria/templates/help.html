@@ -1,15 +1,21 @@
 {% extends "page_types/overview_page.html" %}
+{% from "_icons.html" import icon %}
 {% block page_body %}
 <section class="panel docs-clean-layout">
-  {% set selected_help_doc_id = selected_doc.id %}
-  {% include "_help_section_header.html" %}
-
+  {% set selected_help_doc_id = selected_doc.id if selected_doc else '' %}
+  {% include "_page_header.html" %}
+  {% if not selected_doc %}
+  <div class="help-overview-groups">{% for section in help_sections %}<section class="help-overview-group"><h2>{{ tr(request, section.label_i18n, section.label_default) }}</h2><div class="help-overview-cards">{% for help_doc in section.docs %}<article class="help-overview-card">{{ icon(help_doc.icon, 'memory-subnav-icon') }}<div><h3>{{ tr(request, help_doc.label_i18n, help_doc.label_default) }}</h3><p>{{ tr(request, help_doc.summary_i18n, help_doc.summary_default) }}</p><a class="ui-secondary-action" href="{{ module_route_path('static_help_docs', '/help') }}?doc={{ help_doc.id }}">{{ tr(request, 'help.open', 'Öffnen') }}</a></div></article>{% endfor %}</div></section>{% endfor %}</div>
+  {% else %}
+  <nav class="help-chapter-nav help-doc-inline-nav" aria-label="{{ tr(request, 'help.toc_label', 'Inhaltsverzeichnis') }}"><a href="{{ module_route_path('static_help_docs', '/help') }}">← {{ tr(request, 'help.all_topics', 'Alle Themen') }}</a><span>{% if previous_doc %}<a rel="prev" href="?doc={{ previous_doc.id }}">← {{ tr(request, previous_doc.label_i18n, previous_doc.label_default) }}</a>{% endif %}{% if next_doc %}<a rel="next" href="?doc={{ next_doc.id }}">{{ tr(request, next_doc.label_i18n, next_doc.label_default) }} →</a>{% endif %}</span></nav>
+  <h1>{{ tr(request, selected_doc.label_i18n, selected_doc.label_default) }}</h1>
   {% if help_text %}
   <article class="doc-markdown help-doc-article docs-content-surface">
     {{ help_html }}
   </article>
   {% else %}
   <div class="empty-state">{{ tr(request, 'help.missing', 'Noch keine Hilfe-Datei gefunden.') }}</div>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}

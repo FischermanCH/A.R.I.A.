@@ -7,9 +7,9 @@ ARIA ist darauf ausgelegt, schnell vom Container zur nutzbaren Web-Oberfläche z
 1. mit `aria-setup` oder bewusstem Docker Compose Setup installieren
 2. Web-UI öffnen
 3. ersten Bootstrap-User anlegen
-4. Chat-LLM und Embeddings konfigurieren
-5. `/stats` öffnen und Preflight, Pricing Coverage und Gateway Audit prüfen
-6. erste Connections unter `/connections/types` anlegen
+4. Chat-LLM und Embeddings unter Einstellungen → «Intelligenz abstimmen» konfigurieren (fehlen diese Seiten, die «Erweiterte Ansicht» im Kontomenü einschalten)
+5. `/stats` öffnen und prüfen, ob ARIA gesund ist (Starttest), Kosten und Preise stimmen (Preisverwaltung unter «Technik») und das Modell-Gateway richtig eingestellt ist
+6. erste Connections unter `/connections/types` anlegen (braucht die «Erweiterte Ansicht»)
 7. einen einfachen Prompt testen
 8. `/help?doc=chat`, `/help?doc=navigation` und `/help?doc=agentic` öffnen, wenn du Queue, Menüs, Bestätigungen und Details verstehen willst
 
@@ -26,7 +26,7 @@ ARIA ist darauf ausgelegt, schnell vom Container zur nutzbaren Web-Oberfläche z
 - `/memories` für den grafischen Gedächtnis-Browser und `/memories/import` für Dokumentimporte
 - `/connections/types` für externe Systeme
 - `/recipes` für den Rezepte-Hub und `/recipes/mine` für gespeicherte Rezepte
-- [LLM-Diagnose öffnen](/config/llm/debug) für Action-/Routing-Dry-runs
+- [LLM-Diagnose öffnen](/config/llm/debug) für redigierte Modellaufrufe, Laufzeiten und Fehler des LLM-Gateways
 
 ## Deployment-Hinweise
 

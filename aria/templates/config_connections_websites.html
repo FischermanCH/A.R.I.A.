@@ -6,7 +6,7 @@
   {% set website_ui_suggest_metadata_path = required_module_route_path('website_ui', '/config/connections/websites/suggest-metadata') %}
   {% include "_connection_page_intro.html" %}
   {% if connection_page_type != 'overview' %}{% include "_connection_status_block.html" %}{% endif %}
-  {% include "_connection_mode_nav.html" %}
+  {% include "_section_tab_bar.html" %}
 
   {% if connection_page_type == 'overview' %}
   <section class="config-card connection-inventory" data-connection-inventory="website">

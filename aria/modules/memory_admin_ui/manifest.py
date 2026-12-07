@@ -13,13 +13,23 @@ MODULE_MANIFEST: dict[str, Any] = {
     "lifecycle": "bootstrap_static",
     "risk": "high",
     "description": (
-        "Owns existing memory administration route composition, UI templates, and visible route metadata "
-        "without changing Qdrant, user-memory, import/export, recall, learning, or mutation behavior."
+        "Owns memory administration route composition, templates, document lifecycle controls, and visible route metadata."
     ),
     "routes": [
         "/memories",
         "/memories/import",
         "/memories/create",
+        "/memories/documents",
+        "/memories/documents/delete",
+        "/memories/documents/delete-collection",
+        "/memories/documents/source-mode",
+        "/memories/documents/display-name",
+        "/memories/documents/backup/export",
+        "/memories/documents/backup/restore",
+        "/memories/documents/reindex/preview",
+        "/memories/documents/reindex/confirm",
+        "/memories/documents/orphans/preview",
+        "/memories/documents/orphans/cleanup",
         "/memories/maintenance",
         "/memories/maintenance/cleanup-legacy-learning",
         "/memories/maintenance/reset-learning-suggestions",
@@ -43,6 +53,7 @@ MODULE_MANIFEST: dict[str, Any] = {
         "memories_overview.html",
         "memories_import.html",
         "memories_create.html",
+        "memories_documents.html",
         "memories_maintenance.html",
         "config_memory.html",
         "memories_auto_memory.html",
@@ -55,6 +66,7 @@ MODULE_MANIFEST: dict[str, Any] = {
         "tests/test_module_registry_read_model.py",
     ],
     "depends_on": [
+        "document_memory",
         "document_ingest",
         "integration_support",
         "memory",
@@ -68,13 +80,9 @@ MODULE_MANIFEST: dict[str, Any] = {
     ],
     "external_boundaries": [],
     "explicitly_excluded": [
-        "qdrant_runtime_access",
-        "user_memory_read",
-        "user_memory_write",
         "memory_export_payload_behavior",
         "memory_import_behavior",
         "memory_create_behavior",
-        "memory_delete_behavior",
         "memory_compression_behavior",
         "memory_reindex_behavior",
         "learning_worker_behavior",
@@ -82,11 +90,11 @@ MODULE_MANIFEST: dict[str, Any] = {
         "personal_claim_mutation_behavior",
         "route_registration_from_manifest",
     ],
-    "acceptance": ".codex/aria_acceptance/memory-map-legacy-route-consolidation-alpha699.json",
+    "acceptance": ".codex/aria_acceptance/documents-page-sources-backup-reindex-alpha1009-review-build.json",
     "build_allowed": False,
     "runtime_access_allowed": False,
     "notes": [
         "Route handlers remain registered explicitly by aria.main with unchanged dependency injection.",
-        "The ownership move executes no POST action and performs no Qdrant-backed data access.",
+        "Document mutations delegate to document_memory.DocumentLifecycleService; browser rendering remains unchanged.",
     ],
 }

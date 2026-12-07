@@ -2,8 +2,8 @@
 {% block page_body %}
 {% set config_ui_appearance_save_path = module_route_path('config_ui', '/config/appearance/save') %}
 <main class="config-layout config-domain-layout config-domain-surface-layout config-appearance-layout">
-  {% include "_config_nav.html" %}
-  {% include "_config_page_header.html" %}
+  {% include "_section_tab_bar.html" %}
+  {% include "_page_header.html" %}
   <section class="floating-card config-domain-section">
     <form method="post" action="{{ config_ui_appearance_save_path }}" class="editor-form">
       <input type="hidden" name="return_to" value="{{ return_to or '' }}">
@@ -16,7 +16,8 @@
           {% endfor %}
         </select>
       </label>
-      <label>
+      {# alpha1167: picture-frame / living themes (steampunk, fischerman, scifi) carry their own palette: the palette field only shows for a custom combination. Steampunk and Warp Core paint no background picture, so that field is hidden for them. #}
+      <label data-hide-for="steampunk fischerman scifi" data-show-when-custom {% if current_theme in ['steampunk', 'fischerman', 'scifi'] and current_appearance_preset %}hidden{% endif %}>
         {{ tr(request, 'config_appearance.theme_label', 'Theme palette') }}
         <select name="theme" data-theme-select>
           {% for row in theme_rows %}
@@ -24,19 +25,124 @@
           {% endfor %}
         </select>
       </label>
-      <label>
+      <label data-hide-for="steampunk fischerman scifi" {% if current_theme in ['steampunk', 'fischerman', 'scifi'] %}hidden{% endif %}>
         {{ tr(request, 'config_appearance.background_label', 'Background style') }}
         <select name="background" data-background-select>
           {% for row in background_rows %}
-          <option value="{{ row.value }}" {% if current_background == row.value %}selected{% endif %}>{{ tr(request, row.label_key, row.fallback) }}</option>
+          <option value="{{ row.value }}" data-art-url="{{ row.asset_url }}?v={{ release_asset_version }}" {% if current_background == row.value %}selected{% endif %}>{{ tr(request, row.label_key, row.fallback) }}</option>
           {% endfor %}
         </select>
       </label>
+      {# alpha1168: user appearance - five colours, font, size, rounding and border laid over the chosen template (a static theme). The five colours are the only inputs; every other colour is derived in style.css (body[data-appearance-custom]). #}
+      <fieldset class="appearance-custom" data-hide-for="steampunk fischerman scifi" data-appearance-block {% if current_theme in ['steampunk', 'fischerman', 'scifi'] %}hidden{% endif %}>
+        <legend>{{ tr(request, 'config_appearance.ap_legend', 'Your appearance (on top of the chosen template)') }}</legend>
+        <input type="hidden" name="appearance_json" value="" data-ap-json>
+        <input type="hidden" name="appearance_reset" value="" data-ap-reset-flag>
+        <div class="appearance-custom-grid">
+          <label>{{ tr(request, 'config_appearance.ap_accent', 'Main colour') }}<input type="color" data-ap="accent" value="{{ current_appearance.get('accent', '#3dff78') }}"></label>
+          <label>{{ tr(request, 'config_appearance.ap_mark', 'Mark colour') }}<input type="color" data-ap="mark" value="{{ current_appearance.get('mark', '#ff9a3c') }}"></label>
+          <label>{{ tr(request, 'config_appearance.ap_bg', 'Background') }}<input type="color" data-ap="bg" value="{{ current_appearance.get('bg', '#06120a') }}"></label>
+          <label>{{ tr(request, 'config_appearance.ap_card', 'Cards and boxes') }}<input type="color" data-ap="card" value="{{ current_appearance.get('card', '#0d2415') }}"></label>
+          <label>{{ tr(request, 'config_appearance.ap_text', 'Text') }}<input type="color" data-ap="text" value="{{ current_appearance.get('text', '#d6ffe3') }}"></label>
+          <label>{{ tr(request, 'config_appearance.ap_font', 'Font') }}
+            <select data-ap="font">
+              {% for key, label_key, fallback in [('', 'config_appearance.ap_font_template', 'As in the template'), ('system', 'config_appearance.ap_font_system', 'System'), ('serif', 'config_appearance.ap_font_serif', 'Serif'), ('mono', 'config_appearance.ap_font_mono', 'Mono'), ('terminal', 'config_appearance.ap_font_terminal', 'Terminal (VT323)')] %}
+              <option value="{{ key }}" {% if current_appearance.get('font', '') == key %}selected{% endif %}>{{ tr(request, label_key, fallback) }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>{{ tr(request, 'config_appearance.ap_size', 'Text size') }}<span class="appearance-range"><input type="range" min="90" max="115" step="1" data-ap="size" value="{{ current_appearance.get('size', 100) }}"><output data-ap-out="size">{{ current_appearance.get('size', 100) }} %</output></span></label>
+          <label>{{ tr(request, 'config_appearance.ap_radius', 'Rounding') }}<span class="appearance-range"><input type="range" min="0" max="20" step="1" data-ap="radius" value="{{ current_appearance.get('radius', 10) }}"><output data-ap-out="radius">{{ current_appearance.get('radius', 10) }} px</output></span></label>
+          <label>{{ tr(request, 'config_appearance.ap_border', 'Border width') }}<span class="appearance-range"><input type="range" min="0" max="3" step="1" data-ap="border" value="{{ current_appearance.get('border', 1) }}"><output data-ap-out="border">{{ current_appearance.get('border', 1) }} px</output></span></label>
+        </div>
+        <p class="hint-text" data-ap-warn hidden>{{ tr(request, 'config_appearance.ap_contrast_warn', 'The contrast between text and cards is low; the text may be hard to read.') }}</p>
+        <button type="button" class="ui-secondary-action" data-ap-reset>{{ tr(request, 'config_appearance.ap_reset', 'Back to the template') }}</button>
+        <p class="hint-text">{{ tr(request, 'config_appearance.ap_hint', 'Shows live while you choose; click Save to keep it. A background picture stays as chosen above.') }}</p>
+      </fieldset>
+      {# alpha1166: only the options that exist for the chosen theme are shown (static themes: palette + background only; picture-frame themes: their own frame option) #}
+      <div class="appearance-theme-only" data-theme-only="steampunk" {% if current_theme != 'steampunk' %}hidden{% endif %}>
+        <label>
+          {{ tr(request, 'config_appearance.tablet_frame_label', 'Steampunk picture frame on tablets') }}
+          <select data-tablet-frame-select>
+            <option value="auto">{{ tr(request, 'config_appearance.tablet_frame_auto', 'Automatic (landscape, large enough)') }}</option>
+            <option value="off">{{ tr(request, 'config_appearance.tablet_frame_off', 'Off (slim frame)') }}</option>
+          </select>
+        </label>
+        <p class="hint-text">{{ tr(request, 'config_appearance.tablet_frame_hint', 'Applies to this device only. The picture frame needs a tablet screen of about iPad mini size or larger (landscape or portrait).') }}</p>
+      </div>
+      <div class="appearance-theme-only" data-theme-only="fischerman" {% if current_theme != 'fischerman' %}hidden{% endif %}>
+        <label>
+          {{ tr(request, 'config_appearance.fischerman_frame_label', 'Fischerman Terminal frame') }}
+          <select data-fischerman-frame-select>
+            <option value="compact">{{ tr(request, 'config_appearance.fischerman_frame_compact', 'With lab (default)') }}</option>
+            <option value="large">{{ tr(request, 'config_appearance.fischerman_frame_large', 'Large (lab only at the edge)') }}</option>
+          </select>
+        </label>
+        <p class="hint-text">{{ tr(request, 'config_appearance.fischerman_frame_hint', 'Applies to this device only, to desktop windows only, and only while the Fischerman Terminal theme is active. On a tablet the frame always shows whole, without the lab.') }}</p>
+      </div>
+      {# alpha1167: Warp Core colours - one main hue (everything blue derives from it) and the mark colour; applies to every device, saved with the theme #}
+      <div class="appearance-theme-only appearance-scifi-colors" data-theme-only="scifi" {% if current_theme != 'scifi' %}hidden{% endif %}>
+        <label>
+          {{ tr(request, 'config_appearance.scifi_hue_label', 'Warp Core main colour') }}
+          <input type="range" name="scifi_hue" class="appearance-hue-range" min="0" max="359" step="1" value="{{ current_scifi_hue }}" data-scifi-hue>
+        </label>
+        <div class="appearance-scifi-swatches" role="group" aria-label="{{ tr(request, 'config_appearance.scifi_hue_label', 'Warp Core main colour') }}">
+          <button type="button" class="ui-secondary-action" data-scifi-swatch="210">{{ tr(request, 'config_appearance.scifi_swatch_blue', 'Blue') }}</button>
+          <button type="button" class="ui-secondary-action" data-scifi-swatch="140">{{ tr(request, 'config_appearance.scifi_swatch_green', 'Green') }}</button>
+          <button type="button" class="ui-secondary-action" data-scifi-swatch="178">{{ tr(request, 'config_appearance.scifi_swatch_cyan', 'Cyan') }}</button>
+          <button type="button" class="ui-secondary-action" data-scifi-swatch="272">{{ tr(request, 'config_appearance.scifi_swatch_violet', 'Violet') }}</button>
+          <button type="button" class="ui-secondary-action" data-scifi-swatch="350">{{ tr(request, 'config_appearance.scifi_swatch_red', 'Red') }}</button>
+        </div>
+        <label>
+          {{ tr(request, 'config_appearance.scifi_vivid_label', 'Intensity (calm to vivid)') }}
+          <input type="range" name="scifi_vivid" class="appearance-hue-range appearance-vivid-range" min="0" max="100" step="1" value="{{ current_scifi_vivid }}" data-scifi-vivid>
+        </label>
+        <p class="appearance-accent-row"><span class="appearance-accent-sample" data-scifi-sample>{{ tr(request, 'config_appearance.scifi_accent_sample', 'This is the main colour') }}</span><code data-scifi-hex></code></p>
+        <label>
+          {{ tr(request, 'config_appearance.scifi_warm_label', 'Warp Core mark colour (working, attention)') }}
+          <span class="appearance-warm-row"><input type="color" name="scifi_warm" value="{{ current_scifi_warm }}" data-scifi-warm><span class="appearance-warm-sample" aria-hidden="true">{{ tr(request, 'config_appearance.scifi_warm_sample', 'Agent is working') }}</span></span>
+        </label>
+        <button type="button" class="ui-secondary-action" data-scifi-reset data-saved-hue="{{ current_scifi_hue }}" data-saved-warm="{{ current_scifi_warm }}" data-saved-vivid="{{ current_scifi_vivid }}">{{ tr(request, 'config_appearance.scifi_reset', 'Reset colours') }}</button>
+        <p class="hint-text">{{ tr(request, 'config_appearance.scifi_colors_hint', 'Shows live while you choose; click Save to keep it. Applies to every device.') }}</p>
+      </div>
+      <details class="appearance-theme-only appearance-frame-details" data-theme-only="steampunk fischerman" {% if current_theme not in ['steampunk', 'fischerman'] %}hidden{% endif %}>
+        <summary>{{ tr(request, 'config_appearance.frame_details', 'Display check for the picture frame') }}</summary>
+        <p class="hint-text" data-frame-probe>{{ tr(request, 'config_appearance.frame_probe_label', 'Display check (this device):') }} <code data-frame-probe-value>-</code></p>
+        <p class="hint-text">{{ tr(request, 'config_appearance.frame_phone_hint', 'On an iPhone the thin frame appears only in portrait when ARIA runs as a home-screen app.') }}</p>
+      </details>
       <p class="hint-text">{{ tr(request, 'config_appearance.hint', 'The selection updates the whole interface and is stored centrally in the UI config.') }}</p>
       <button type="submit">{{ tr(request, 'config_appearance.save', 'Save appearance') }}</button>
     </form>
   </section>
 </main>
+<script>
+(() => {
+  const probe = document.querySelector('[data-frame-probe-value]');
+  if (probe) {
+    const show = () => { probe.textContent = document.documentElement.dataset.ariaFrameProbe || '-'; };
+    show();
+    window.addEventListener('aria:viewport', show);                                          // shell.js may run after this script and fires this event after every decision
+  }
+})();
+(() => {
+  const select = document.querySelector('[data-tablet-frame-select]');
+  if (!select) return;
+  try { select.value = window.localStorage.getItem('aria-steampunk-frame') === 'off' ? 'off' : 'auto'; } catch (error) { /* storage is optional */ }
+  select.addEventListener('change', () => {
+    try { window.localStorage.setItem('aria-steampunk-frame', select.value === 'off' ? 'off' : 'auto'); } catch (error) { /* storage is optional */ }
+    window.dispatchEvent(new Event('resize'));
+  });
+})();
+(() => {
+  const select = document.querySelector('[data-fischerman-frame-select]');
+  if (!select) return;
+  try { select.value = window.localStorage.getItem('aria-fischerman-frame') === 'large' ? 'large' : 'compact'; } catch (error) { /* storage is optional */ }
+  select.addEventListener('change', () => {
+    try { window.localStorage.setItem('aria-fischerman-frame', select.value === 'large' ? 'large' : 'compact'); } catch (error) { /* storage is optional */ }
+    window.dispatchEvent(new Event('resize'));
+  });
+})();
+</script>
 <script>
   (() => {
     const presetSelect = document.querySelector('[data-appearance-preset]');
@@ -44,6 +150,147 @@
     const backgroundSelect = document.querySelector('[data-background-select]');
     if (!presetSelect || !themeSelect || !backgroundSelect) {
       return;
+    }
+
+    const syncThemeOnly = (fromPalette) => {
+      document.querySelectorAll('[data-theme-only]').forEach((node) => {
+        node.hidden = !String(node.dataset.themeOnly || '').split(' ').includes(themeSelect.value);
+      });
+      document.querySelectorAll('[data-hide-for]').forEach((node) => {
+        if (fromPalette === true && node.hasAttribute('data-show-when-custom')) return;       // never hide the select the owner is just using
+        const custom = node.hasAttribute('data-show-when-custom') && presetSelect.value === '';
+        node.hidden = String(node.dataset.hideFor || '').split(' ').includes(themeSelect.value) && !custom;
+      });
+    };
+    themeSelect.addEventListener('change', () => syncThemeOnly(true));
+    presetSelect.addEventListener('change', () => window.setTimeout(syncThemeOnly, 0));      // the preset handler below sets the theme value without a change event
+    syncThemeOnly();
+
+    const scifiHue = document.querySelector('[data-scifi-hue]');
+    const scifiWarm = document.querySelector('[data-scifi-warm]');
+    const scifiVivid = document.querySelector('[data-scifi-vivid]');
+    if (scifiHue && scifiWarm && scifiVivid) {
+      // the same numbers as the server (config.scifi_sat_lum): 0 = calm default, 100 = pure colour
+      const satLum = (level) => [Math.round((59 + level * 0.41) * 10) / 10, Math.round((78.5 - level * 0.285) * 10) / 10];
+      const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''); };
+      const apply = () => {
+        const level = Number(scifiVivid.value) || 0, hue = Number(scifiHue.value) || 0, [sat, lum] = satLum(level);
+        document.body.style.setProperty('--sf-h', String(hue));
+        document.body.style.setProperty('--sf-warm', String(scifiWarm.value));
+        document.body.style.setProperty('--sf-sat', sat + '%');
+        document.body.style.setProperty('--sf-lum', lum + '%');
+        const hex = document.querySelector('[data-scifi-hex]');
+        if (hex) hex.textContent = hslHex(hue, sat, lum);
+      };
+      scifiHue.addEventListener('input', apply);
+      scifiWarm.addEventListener('input', apply);
+      scifiVivid.addEventListener('input', apply);
+      document.querySelectorAll('[data-scifi-swatch]').forEach((button) => button.addEventListener('click', () => { scifiHue.value = button.dataset.scifiSwatch; apply(); }));
+      document.querySelector('[data-scifi-reset]')?.addEventListener('click', (event) => { const saved = event.currentTarget.dataset; scifiHue.value = saved.savedHue; scifiWarm.value = saved.savedWarm; scifiVivid.value = saved.savedVivid || '0'; apply(); });      // back to the colours saved last, not to the factory default
+      apply();
+    }
+
+    // alpha1168: user appearance (live)
+    const apBlock = document.querySelector('[data-appearance-block]');
+    if (apBlock) {
+      const apFields = {};
+      apBlock.querySelectorAll('[data-ap]').forEach((node) => { apFields[node.dataset.ap] = node; });
+      const jsonField = apBlock.querySelector('[data-ap-json]');
+      const resetFlag = apBlock.querySelector('[data-ap-reset-flag]');
+      const FONTS = {system: 'system-ui, -apple-system, "Segoe UI", sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace', terminal: '"VT323", "IBM Plex Mono", monospace'};
+      const COLORS = ['accent', 'mark', 'bg', 'card', 'text'];
+      const touched = new Set();
+      const probe = document.createElement('i');
+      probe.style.display = 'none';
+      document.body.appendChild(probe);
+      const toHex = (value) => {
+        probe.style.color = ''; probe.style.color = value;
+        const m = getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0];
+        return '#' + m.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
+      };
+      const luminance = (hex) => {
+        const c = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      const setOut = (key) => { const out = apBlock.querySelector('[data-ap-out="' + key + '"]'); if (out) out.textContent = apFields[key].value + (key === 'size' ? ' %' : ' px'); };
+      const apply = () => {
+        const colorsOn = COLORS.some((k) => touched.has(k));
+        const b = document.body.style, h = document.documentElement.style;
+        if (colorsOn) {
+          const v = (k) => apFields[k].value;
+          b.setProperty('--ap-accent', v('accent')); b.setProperty('--ap-mark', v('mark')); b.setProperty('--ap-bg', v('bg')); b.setProperty('--ap-card', v('card')); b.setProperty('--ap-text', v('text'));
+          b.setProperty('--ap-on-accent', luminance(v('accent')) > 0.3 ? '#06100c' : '#ffffff');
+          document.body.setAttribute('data-appearance-custom', '');
+          const a = luminance(v('text')), c = luminance(v('card'));
+          apBlock.querySelector('[data-ap-warn]').hidden = (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05) >= 4.5;
+        } else {
+          ['--ap-accent', '--ap-mark', '--ap-bg', '--ap-card', '--ap-text', '--ap-on-accent'].forEach((n) => b.removeProperty(n));
+          document.body.removeAttribute('data-appearance-custom');
+          apBlock.querySelector('[data-ap-warn]').hidden = true;
+        }
+        if (touched.has('radius')) b.setProperty('--ui-control-radius', apFields.radius.value + 'px'); else b.removeProperty('--ui-control-radius');
+        if (touched.has('border')) b.setProperty('--ui-control-border-width', apFields.border.value + 'px'); else b.removeProperty('--ui-control-border-width');
+        if (touched.has('font') && apFields.font.value) h.setProperty('--aria-body-font', FONTS[apFields.font.value]); else h.removeProperty('--aria-body-font');
+        if (touched.has('size')) h.fontSize = apFields.size.value + '%'; else h.removeProperty('font-size');
+        setOut('size'); setOut('radius'); setOut('border');
+        const data = {};
+        if (colorsOn) COLORS.forEach((k) => { data[k] = apFields[k].value; });
+        ['font', 'size', 'radius', 'border'].forEach((k) => { if (touched.has(k) && apFields[k].value !== '') data[k] = apFields[k].value; });
+        jsonField.value = Object.keys(data).length ? JSON.stringify(data) : '';
+      };
+      const templateDefaults = () => {                                                           // the colours of the chosen template, read from the live page
+        const b = document.body;
+        const keep = b.hasAttribute('data-appearance-custom');
+        b.removeAttribute('data-appearance-custom');
+        const cs = getComputedStyle(b);
+        const read = (name) => toHex(cs.getPropertyValue(name).trim() || '#000000');
+        const out = {accent: read('--accent'), mark: read('--accent-strong'), bg: read('--bg'), card: read('--panel'), text: read('--text')};
+        if (keep) b.setAttribute('data-appearance-custom', '');
+        return out;
+      };
+      const fillFromTemplate = () => {
+        const wasCustom = document.body.hasAttribute('data-appearance-custom');
+        COLORS.forEach((k) => { document.body.style.removeProperty('--ap-' + k); });
+        document.body.removeAttribute('data-appearance-custom');
+        const d = templateDefaults();
+        COLORS.forEach((k) => { apFields[k].value = d[k]; });
+        if (wasCustom && COLORS.some((k) => touched.has(k))) document.body.setAttribute('data-appearance-custom', '');
+      };
+      Object.keys(apFields).forEach((key) => {
+        apFields[key].addEventListener(apFields[key].tagName === 'SELECT' ? 'change' : 'input', () => { touched.add(key); resetFlag.value = ''; apply(); });
+      });
+      const backToTemplate = () => {
+        touched.clear(); resetFlag.value = '1';
+        const b = document.body.style, h = document.documentElement.style;
+        ['--ui-control-radius', '--ui-control-border-width'].forEach((n) => b.removeProperty(n));
+        h.removeProperty('--aria-body-font'); h.removeProperty('font-size');
+        apFields.font.value = ''; apFields.size.value = '100'; apFields.radius.value = '10'; apFields.border.value = '1';
+        fillFromTemplate(); apply();
+      };
+      apBlock.querySelector('[data-ap-reset]').addEventListener('click', backToTemplate);
+      const livingThemes = ['steampunk', 'fischerman', 'scifi'];
+      const previewBackground = () => {                                                           // the picture follows the choice live, like the colours
+        if (livingThemes.includes(themeSelect.value)) return;
+        const option = backgroundSelect.selectedOptions[0];
+        if (!option || !option.dataset.artUrl) return;
+        document.body.dataset.background = backgroundSelect.value;
+        document.body.style.setProperty('--background-art', "url('" + option.dataset.artUrl + "')");
+      };
+      const previewTemplate = () => {
+        if (livingThemes.includes(themeSelect.value)) return;
+        document.body.dataset.theme = themeSelect.value;                                          // live preview of the whole template
+        previewBackground();
+        backToTemplate();
+      };
+      backgroundSelect.addEventListener('change', previewBackground);
+      themeSelect.addEventListener('change', previewTemplate);
+      presetSelect.addEventListener('change', () => window.setTimeout(previewTemplate, 0));
+      if ({{ 'true' if current_appearance.get('accent') else 'false' }}) {
+        COLORS.forEach((k) => touched.add(k));
+      }
+      ['font', 'size', 'radius', 'border'].forEach((k) => { if ({{ current_appearance|tojson }}[k] !== undefined) touched.add(k); });
+      if (!touched.has('accent')) fillFromTemplate();
+      apply();
     }
 
     const updatePresetFromFields = () => {

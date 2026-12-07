@@ -625,6 +625,7 @@ def register_config_routes(app: FastAPI, deps: ConfigRouteDeps) -> None:
             get_auth_session_max_age_seconds=get_auth_session_max_age_seconds,
             cookie_name_for_request=_cookie_name_for_request,
             cookie_scope_for_request=_cookie_scope_for_request,
+            get_secure_store=_get_secure_store,
         ),
     )
     register_config_routing_index_routes(

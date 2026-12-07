@@ -75,6 +75,7 @@ def build_schema_form_fields(
         ("discord", "alert_skill_errors"): "config_conn.discord_alert_skill_errors_toggle",
         ("discord", "alert_connection_changes"): "config_conn.discord_alert_connection_changes_toggle",
         ("discord", "alert_system_events"): "config_conn.discord_alert_system_events_toggle",
+        ("discord", "alert_vibelab_events"): "config_conn.discord_alert_vibelab_events_toggle",
         ("ssh", "strict_host_key_checking"): "config_conn.host_key_checking",
         ("ssh", "allow_commands"): "config_conn.allow_commands",
     }

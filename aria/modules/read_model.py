@@ -446,6 +446,25 @@ def module_template_name(
     return template_key
 
 
+def module_shell_slots(
+    slot_name: str,
+    *,
+    manifests: Mapping[str, Mapping[str, Any]] | None = None,
+) -> tuple[dict[str, str], ...]:
+    """Return declarative module contributions for a neutral shell slot."""
+    source = manifests or MODULE_MANIFESTS
+    wanted = str(slot_name or "").strip()
+    rows: list[dict[str, str]] = []
+    for module_id, manifest in sorted(source.items()):
+        for raw in manifest.get("shell_slots", ()):
+            if not isinstance(raw, Mapping) or str(raw.get("slot") or "") != wanted:
+                continue
+            row = {str(key): str(value) for key, value in raw.items() if value is not None}
+            row["module_id"] = str(module_id)
+            rows.append(row)
+    return tuple(rows)
+
+
 def module_route_path(
     module_id: str,
     route_path: str,

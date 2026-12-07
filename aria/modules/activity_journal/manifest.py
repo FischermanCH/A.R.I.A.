@@ -7,6 +7,7 @@ from typing import Any
 
 MODULE_MANIFEST: dict[str, Any] = {
     "id": "activity_journal",
+    "settings_navigation": [{"group": "operations", "order": 50, "items": ["admin.activities"], "item_order": {"admin.activities": 20}}],
     "name": "Activity Journal",
     "parent": "memory",
     "status": "import_boundary_active",

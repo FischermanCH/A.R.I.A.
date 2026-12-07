@@ -481,6 +481,7 @@ def create_connection_profile(base_dir: Path, kind: str, ref_raw: str, payload: 
             "alert_recipe_errors": alert_recipe_errors,
             "alert_connection_changes": bool(row_value.get("alert_connection_changes", False)),
             "alert_system_events": bool(row_value.get("alert_system_events", False)),
+            "alert_vibelab_events": bool(row_value.get("alert_vibelab_events", False)),
             "title": str(row_value.get("title", "")).strip(),
             "description": str(row_value.get("description", "")).strip(),
             "aliases": list(row_value.get("aliases", []) if isinstance(row_value.get("aliases", []), list) else []),
@@ -699,6 +700,7 @@ def update_connection_profile(base_dir: Path, kind: str, ref_raw: str, payload: 
             ("alert_skill_errors", False),
             ("alert_connection_changes", False),
             ("alert_system_events", False),
+            ("alert_vibelab_events", False),
         ):
             if field in update_payload:
                 value = update_payload.get(field, default)

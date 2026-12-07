@@ -1,6 +1,6 @@
 # Navigation, Menus, and Extended View
 
-Updated: 2026-07-09
+Updated: 2026-11-17
 
 ## Purpose
 
@@ -24,6 +24,7 @@ The account menu is the entry point for the large areas:
 - Chat
 - Memory
 - Notes
+- Vibe:Lab (coding agents, terminals and LLM windows, see its own help)
 - Settings
 - Statistics
 - Updates, when relevant
@@ -55,14 +56,25 @@ Important:
 
 Many technical details only appear when Extended view is active.
 
+## Appearance and themes
+
+Under **Settings → Personality → Appearance & Theme** you choose the theme set, palette and background style. The theme sets "Steampunk Lab" and "Fischerman Terminal" show a picture frame with living instruments: lamps, needles and tubes, and with the Fischerman Terminal also clocks and an oscilloscope, follow ARIA's state (idle, running, waiting for you). With "Reduce motion" set in the system, the effects stand still.
+
+"Warp Core" needs no picture frame and leaves almost the whole screen to the app: translucent glass, a light orbiting the active window and a status bar with a ring at the bottom. While ARIA works the ring spins fast and turns orange; when something waits for you it pulses. On the desktop a slim bar on the right shows the quota. Every page is a window with two small cut corners (top left, bottom right) and a fine edge light. Jobs running in the background of the chat count as work too (the display follows the job poll, up to 10 seconds). Two small orange strokes in the frame (top left and bottom right) belong to the window. While ARIA works, the edge turns orange and breathes softly, a light runs along under the header and the ticks on the left edge run upwards. The background stays calm. The theme works on desktop, iPad and iPhone (on the iPhone with the same fine edge and the breathing edge while ARIA works, only with a smaller status bar and no side rails).
+
+For "Warp Core" you set the main colour and the mark colour under **Appearance & Theme**: a hue slider with quick picks and an **Intensity** slider from calm to vivid (so very saturated colours such as `#00ff00` are possible). "Back to saved colours" returns to the colours saved last, not to the factory setting. For the older themes you can also lay **your own appearance** (five colours) over the template there; the preview changes at once and nothing is stored until you press "Save".
+
+The frame applies per device and appears when the screen is large enough: on the desktop in large windows, on the iPad in landscape and portrait, and on the iPhone in portrait when ARIA runs as a home-screen app (not in a browser tab and not in landscape). Otherwise the screen stays without a frame. For the Fischerman Terminal you choose "With lab" or "Large" (lab only at the edge); on a tablet the frame always shows whole, without the lab. If a frame is missing, the **Display check** line on the page shows what the decision saw on this device.
+
 ## Admin
 
-`/config/admin` is the Admin overview. Admin is split into real groups:
+With the extended view switched on, `/config` doubles as the Admin overview. Admin is split into real groups:
 
 - **System configuration**
-- **Recipes**
+- **Data & connections**
 - **Memory**
 - **Operations**
+- **Recipes & learning**
 
 Each group has its own page. Clicking an Admin group visibly changes the content instead of jumping to an anchor inside one long page.
 

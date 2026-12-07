@@ -64,10 +64,12 @@ def register_docs_surface_routes(app: FastAPI, deps: DocsSurfaceRouteDeps) -> No
         settings = deps.get_settings()
         username = deps.get_username_from_request(request)
         lang = str(getattr(request.state, "lang", "de") or "de").strip().lower()
-        selected_doc = deps.help_doc_map.get(doc) or deps.help_doc_catalog[0]
-        localized_help_path = deps.localized_doc_path(deps.base_dir, selected_doc["path"], lang)
-        help_text = deps.read_doc_text(deps.base_dir, localized_help_path)
+        selected_doc = deps.help_doc_map.get(doc) if doc != "home" else None
+        localized_help_path = deps.localized_doc_path(deps.base_dir, selected_doc["path"], lang) if selected_doc else ""
+        help_text = deps.read_doc_text(deps.base_dir, localized_help_path) if selected_doc else ""
         help_sections = _help_sections()
+        flat_docs = list(deps.help_doc_catalog)
+        selected_index = flat_docs.index(selected_doc) if selected_doc in flat_docs else -1
         return deps.templates.TemplateResponse(
             request=request,
             name=_static_help_docs_template("help.html"),
@@ -80,6 +82,8 @@ def register_docs_surface_routes(app: FastAPI, deps: DocsSurfaceRouteDeps) -> No
                 "help_path": localized_help_path,
                 "help_text": help_text,
                 "help_html": _without_leading_document_title(deps.render_markdown_doc(help_text)),
+                "previous_doc": flat_docs[selected_index - 1] if selected_index > 0 else None,
+                "next_doc": flat_docs[selected_index + 1] if 0 <= selected_index < len(flat_docs) - 1 else None,
             },
         )
 

@@ -18,9 +18,12 @@ MODULE_MANIFEST: dict[str, Any] = {
     ],
     "templates": [
         "chat.html",
+        "chats.html",
     ],
     "routes": [
         "/",
+        "/chats",
+        "/chats/{chat_id}/queue",
     ],
     "tests": [
         "tests/test_session_recovery.py",

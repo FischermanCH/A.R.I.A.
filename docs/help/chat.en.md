@@ -1,6 +1,6 @@
 # Chat, Queue, and Confirmations
 
-Updated: 2026-10-25
+Updated: 2026-11-17
 
 ## Purpose
 
@@ -18,13 +18,27 @@ You can:
 
 The queue survives a reload. If an answer is running, Chat continues it as a background job and automatically resumes the queue when that job finishes. In Vibe:Lab, the active run likewise continues and the preserved queue starts automatically afterwards.
 
+## Composer and menu
+
+Next to the composer, **⋯** ("More actions") opens the quick actions and **Export chat**. Enter sends, Shift+Enter starts a new line. When you read further up in the history, the down arrow jumps back to the newest message. In the chat list, pinned chats come first, followed by the chats grouped as **Today**, **Last 7 days** and **Older**.
+
 ## Managing chats
 
 The title in the header opens the chat switcher. From there you can start an empty chat, search and reopen earlier chats, and rename, pin, archive or delete them after confirmation. **All chats** opens a dedicated view of active and archived conversations.
 
+On **All chats** you organise chats in **folders**, including nested ones (up to six levels): **+ New folder** creates one, and every folder has a ⋯ menu for creating subfolders, renaming, moving and deleting, plus **New chat in this folder**. **Delete selection** removes several marked chats; ARIA asks for confirmation first.
+
 A new chat never receives context from another chat. During the update, the previous history is migrated losslessly into **Previous history**, while the original JSON file remains as a backup. Archived chats are deleted after 90 days by default; administrators can change this under **Settings → Operations**.
 
-The **⋯** menu on your prompt can remove that exact round, remove every round from that point, or edit and resend the prompt. A deletion can be undone for ten seconds. On commit, ARIA removes only memory entries whose stored provenance points to the deleted turn IDs; text similarity is never used as deletion authority.
+## Deleting parts of a chat
+
+You do not have to delete the whole chat. The **⋯** menu on your own prompt (**Round actions**) lets you:
+
+- **Delete round**: removes that prompt and ARIA's answer to it.
+- **Delete from here**: removes that round and every round after it.
+- **Edit and resend**: loads the prompt into the composer for changes and sends it again.
+
+Before deleting, ARIA asks for confirmation and tells you how many messages and how many linked memory entries are affected. **Undo** is available for ten seconds afterwards; only then is the deletion final and the linked memory entries forgotten. ARIA removes only entries whose stored provenance points exactly to the deleted rounds; text similarity is never used as deletion authority. Background jobs already started in that round keep running and are not cancelled silently. The same menu exists in the LLM windows of Vibe:Lab, which show the same chat.
 
 ## Cancelling the current request
 
@@ -63,6 +77,8 @@ ARIA first copies the export to the clipboard. If the browser blocks clipboard a
 ## Mobile and iOS
 
 Chat uses a fixed mobile workspace with its own scrollable history. On iPhone/iPad, the composer, queue, and toolbox remain reachable. Long prompts and confirmation buttons may wrap so they are not clipped on narrow viewports.
+
+On the iPhone the chat runs edge to edge; answers appear as plain text without a card frame, as in Vibe:Lab. When a question is answered as a background job, the complete answer appears directly in the chat window, not just a short summary with "View job →".
 
 ## Useful update tests
 

@@ -4,7 +4,7 @@ Rezepte sind ARIAs sichtbares Automationsmodell. Legacy-Skills bleiben nur als K
 
 Ein Rezept ist ein kuratiertes JSON-Manifest mit:
 
-- Triggern und Beschreibung
+- Beschreibung, optionalem Zeitplan und Kategorie (ob ein Rezept zu einer Anfrage passt, entscheidet ARIA anhand der Rezeptbeschreibung und der aktivierten Rezepte, nicht über feste Trigger-Wörter)
 - Connection-Referenzen
 - geordneten Steps
 - optionalen LLM-Transforms
@@ -21,6 +21,8 @@ Ein Rezept ist ein kuratiertes JSON-Manifest mit:
 - HTTP API
 - SMTP / IMAP
 - MQTT
+- Google Kalender (lesen)
+- Chat-Ausgabe (`chat_send`, ohne Konfiguration)
 - LLM-Transform-Steps
 
 ## Wie Rezepte zu Agentic Actions passen
@@ -40,16 +42,21 @@ Wiederholt beobachtete, vergleichbare Aktionen können als inaktiven Rezeptentwu
 
 Der frühere Chat-Lernmodus mit Start-/Stop-Kommandos ist entfernt. Solche Nachrichten werden heute als normale Chat-Nachrichten behandelt.
 
+Ein Rezeptentwurf wird nie automatisch aktiv: Er bleibt inaktiv, bis du ihn unter «Meine Rezepte» prüfst und aktivierst.
+
+## Schritte an eine Verbindungsart binden
+
+Ein Schritt kann statt an eine feste Verbindung an eine Verbindungsart gebunden werden (`connection_kind`, zum Beispiel `ssh`, mit `binding=all` für alle passenden oder `binding=one` für genau eine Verbindung; höchstens 20 Ziele). Vor dem Ausführen nennt die Bestätigung die aufgelösten Ziele.
+
+## Rezepte verwalten
+
+Rezepte verwaltest du unter Rezepte: «Meine Rezepte», «Start» (Assistent, Import, Vorlagen) und «Core / System». Rezepte lassen sich duplizieren (die Kopie ist immer inaktiv), als JSON exportieren und importieren. Ändern, Importieren und Aktivieren braucht die Erweiterte Ansicht; im Benutzermodus sind Rezepte nur lesbar.
+
 ## Samples
 
 Mitgelieferte Samples sind Templates. Refs, Hosts, URLs, Discord-Ziele und Guardrails müssen an die eigene Umgebung angepasst werden.
 
-Aktuelle Sample-Richtungen:
-
-- read-only SSH Health- und Disk-Checks
-- RSS nach Chat oder RSS nach Discord
-- SFTP-Lese- und Config-Preview-Beispiele
-- SMB-Lese- und Listen-Beispiele
+Mitgeliefert werden drei adaptive, schreibgeschützte SSH-Beispiele (Uptime, Festplattenbelegung, Update-Prüfung). Sie laufen auf allen konfigurierten SSH-Hosts. Importiere sie unter Rezepte → Start → «Vorlage importieren».
 
 Nützliche Referenzen:
 
